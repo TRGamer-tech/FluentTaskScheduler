@@ -60,8 +60,9 @@ public class TrayIconImageTests
     /// <summary>
     /// An icon of three images, each of one colour, tells from the colour of what is drawn which
     /// image it was drawn from. 28 pixels is the small icon at a scaling of 175 %: the image of 32
-    /// is made smaller rather than the nearer one of 24 larger. 64 has to come from the image of
-    /// 256, which System.Drawing would pass over for the one of 32.
+    /// is made smaller rather than the equally near one of 24 enlarged, which System.Drawing would
+    /// take for coming first in the file. 64 has to come from the image of 256, which
+    /// System.Drawing would pass over for the one of 32.
     /// </summary>
     [SkippableTheory]
     [InlineData(24, 24)]

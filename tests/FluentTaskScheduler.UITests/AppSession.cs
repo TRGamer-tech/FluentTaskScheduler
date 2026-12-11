@@ -50,13 +50,15 @@ public sealed class AppSession : IDisposable
     public UIA3Automation Automation => _automation;
 
     /// <summary>
-    /// Waits until the app has done what it was busy with and takes input again: what was typed
-    /// meanwhile is still waiting, and only then has its effect.
+    /// Waits until the app has done what it was busy with and takes messages again. What was typed
+    /// meanwhile is still waiting, and has its effect once the work posted ahead of it is done.
     /// </summary>
     public void WaitUntilItAnswers()
     {
-        if (!TopLevelWindows.WaitUntilItAnswers(_windowHandle, TimeSpan.FromSeconds(30)))
-            throw new InvalidOperationException("The app has not answered for 30 seconds.");
+        if (TopLevelWindows.WaitUntilItAnswers(_windowHandle, TimeSpan.FromSeconds(30))) return;
+        throw new InvalidOperationException(_app.HasExited
+            ? $"The app has ended, with exit code {_app.ExitCode}."
+            : "The app has not answered for 30 seconds, or its window is gone.");
     }
 
     /// <summary>False once the window is hidden, as it is while the app lives in the notification area only.</summary>

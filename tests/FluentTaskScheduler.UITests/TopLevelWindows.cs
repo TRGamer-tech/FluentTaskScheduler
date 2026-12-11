@@ -61,16 +61,20 @@ internal static class TopLevelWindows
 
     /// <summary>
     /// Waits until the thread of <paramref name="window"/> takes messages again, for at most
-    /// <paramref name="patience"/>. A message sent to a window is answered before the keys that
-    /// are waiting for its thread, so the keys typed before this are taken right after it.
+    /// <paramref name="patience"/>. A message sent to a window is answered the next time its thread
+    /// looks for messages, before anything queued for it: the keys typed before it are taken
+    /// after the answer, once what was posted to the thread ahead of them is done.
     /// </summary>
-    /// <returns>False if the thread was still busy when the patience ran out.</returns>
+    /// <returns>False if the thread was still busy when the patience ran out, or the window is gone.</returns>
     public static bool WaitUntilItAnswers(nint window, TimeSpan patience)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         do
         {
             if (SendMessageTimeoutW(window, NoMessage, 0, 0, NormalSend, 1000, out _) != 0) return true;
+
+            // Only a try that ran out of time is worth another. To a window that is gone, the message fails at once.
+            if (Marshal.GetLastPInvokeError() != TimedOut) return false;
         }
         while (clock.Elapsed < patience);
         return false;
@@ -164,6 +168,7 @@ internal static class TopLevelWindows
     private const uint CloseMessage = 0x0010; // WM_CLOSE
     private const uint NoMessage = 0x0000;    // WM_NULL: asks nothing, only to be answered
     private const uint NormalSend = 0x0000;   // SMTO_NORMAL
+    private const int TimedOut = 1460;        // ERROR_TIMEOUT
     private const byte AltKey = 0x12;         // VK_MENU
     private const uint KeyUp = 0x0002;        // KEYEVENTF_KEYUP
 
@@ -193,7 +198,7 @@ internal static class TopLevelWindows
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     private static extern nint SendMessageTimeoutW(nint window, uint message, nuint wParam, nint lParam, uint flags, uint timeoutMs, out nuint result);
 
     [DllImport("user32.dll")]

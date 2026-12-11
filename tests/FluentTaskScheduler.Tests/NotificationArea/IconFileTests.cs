@@ -43,8 +43,9 @@ public class IconFileTests
 
     /// <summary>
     /// The notification area icon is drawn from the app's icon file, and a drawing that fails
-    /// with an <see cref="ArgumentException"/> leaves the app running with a plain icon: that is
-    /// what System.Drawing throws for a file that is not an icon, and what this throws as well.
+    /// with an <see cref="ArgumentException"/> is logged and leaves the app running, without the
+    /// drawn icon: that is what System.Drawing throws for a file that is not an icon, and what
+    /// this throws as well.
     /// </summary>
     [Theory]
     [InlineData(new byte[0])]
