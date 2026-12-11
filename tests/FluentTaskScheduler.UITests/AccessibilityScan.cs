@@ -64,7 +64,7 @@ internal static class AccessibilityScan
             .WithAlwaysSaveTestFile()
             .Build();
         var clock = Stopwatch.StartNew();
-        ScanOutput output = ScannerFactory.CreateScanner(config).Scan(new ScanOptions(scanId: name));
+        ScanOutput output = ScanAndScanAgainIfItBreaks(app, config, name);
         if (output.WindowScanOutputs.Count == 0) throw new InvalidOperationException("Axe.Windows found no window of the app to scan.");
 
         // An element that went away while the scan was reading it has no properties left, and to
@@ -80,6 +80,28 @@ internal static class AccessibilityScan
         app.Log($"Accessibility scan {name}: {found.Count} violation(s) in the {part.ToString().ToLowerInvariant()} " +
                 $"and {accepted} accepted, of {inTheWindow.Count} in the whole window, in {clock.ElapsedMilliseconds} ms");
         return found;
+    }
+
+    /// <summary>
+    /// Axe.Windows reads the properties of the elements in parallel, and an element that goes away
+    /// in the middle can make it fail from inside: on the ARM64 build machine a NullReferenceException
+    /// came out of its tree walk while the script editor's output was still scrolling to its last
+    /// line. Such a scan is made again, a moment later; one that fails three times fails the test.
+    /// </summary>
+    private static ScanOutput ScanAndScanAgainIfItBreaks(AppSession app, Config config, string name)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return ScannerFactory.CreateScanner(config).Scan(new ScanOptions(scanId: name));
+            }
+            catch (Exception ex) when (attempt < 3 && ex is AggregateException or NullReferenceException or AxeWindowsAutomationException)
+            {
+                app.Log($"Accessibility scan {name} broke inside Axe.Windows and is made again: {ex.GetBaseException().GetType().Name}: {ex.GetBaseException().Message}");
+                Thread.Sleep(500);
+            }
+        }
     }
 
     /// <summary>
