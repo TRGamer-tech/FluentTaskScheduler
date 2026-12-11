@@ -3,7 +3,10 @@
 A modern, powerful, and intuitive Windows task scheduling application built with WinUI 3 and .NET 8.
 
 
-![App Icon](Assets/Logo.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Assets/Logo-dark.png">
+  <img src="Assets/Logo.png" alt="FluentTaskScheduler logo" width="560">
+</picture>
 
 ## Overview
 
