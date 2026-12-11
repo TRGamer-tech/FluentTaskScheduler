@@ -21,7 +21,7 @@ Before you submit a pull request or open an issue asking why the project will no
 | `packaging/` | Manifests for winget, Scoop and Chocolatey, and the script that writes a release into them. |
 | `Assets/` | Images for the README, the installer and the package managers, and in `Assets/Source` the drawings the app's icon is made from. The app's own assets are in `src/FluentTaskScheduler/Assets`. |
 
-The app's icon exists in several files, and a new drawing has to reach all of them: `src/FluentTaskScheduler/Assets/AppIcon.ico` for the app, its window and the notification area, `Assets/AppIcon.png` for Chocolatey, `Assets/Logo.png` and `Assets/Logo-dark.png` for the README, and `Assets/MSI-Logo.bmp` and `Assets/MSI-Banner.bmp` for the installer. The notification area icon is drawn from the image that `AppIcon.ico` has of its size, so the file needs one for 16, 20, 24 and 32 pixels at least: the small icon at a display scaling of 100, 125, 150 and 200 %.
+The app's icon exists in several files, and a new drawing has to reach all of them: `src/FluentTaskScheduler/Assets/AppIcon.ico` for the app, its window and the notification area, `Assets/AppIcon.png` for Chocolatey, `Assets/Logo.png` and `Assets/Logo-dark.png` for the README, and `Assets/MSI-Logo.bmp` and `Assets/MSI-Banner.bmp` for the installer. The notification area icon is drawn from the image that `AppIcon.ico` has of its size, so the file needs one for 16, 20, 24 and 32 pixels at least: the small icon at a display scaling of 100, 125, 150 and 200 %. The images of 16, 20 and 24 pixels are made from `Assets/Source/AppIcon-small.svg`, which leaves out the calendar's day cells that would only blur at that size; the larger images, and the icon in the other files, from `Assets/Source/AppIcon.svg`. The installer takes `MSI-Logo.bmp` at 493 by 58 pixels and `MSI-Banner.bmp` at 493 by 312, both as 24-bit bitmaps.
 
 ## Building and testing
 
@@ -92,7 +92,7 @@ Only if all of that works does it create the draft and attach the files.
 
 The notes of the draft end with a table, "Artifacts and Hashes", of the SHA-256 of the four downloads. The workflow writes it from the very files it attaches, so leave it out of your notes file.
 
-> **Never edit that table by hand, and never replace a file of a release by hand.** That is how the V1.9.0 notes came to advertise hashes that matched none of the downloads. Change what has to change in the repository and run the workflow again for the same version: as long as the release is a draft, it replaces every file and rewrites the notes and the table, and keeps the title. A published release it refuses to touch. Its files are what people have downloaded and what the package managers have hashed, so a fix for it is a new version.
+> **Never edit that table by hand, and never replace a file of a release by hand.** That is how the V1.9.0 notes came to advertise hashes that matched none of the downloads. Change what has to change in the repository and run the workflow again for the same version: as long as the release is a draft, it replaces every file and rewrites the notes and the table. The title comes from the first line of the notes file; a draft whose notes file has no such line keeps the title it has. A published release it refuses to touch. Its files are what people have downloaded and what the package managers have hashed, so a fix for it is a new version.
 
 The draft contains, and has to keep, exactly these files:
 

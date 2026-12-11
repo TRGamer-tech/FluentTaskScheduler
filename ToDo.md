@@ -26,7 +26,7 @@
 
 # Changelog:
 
-## [V2.0.0] - 2026-11-18
+## [V2.0.0] - 2026-12-11
 
 The app was rebuilt on a Core library that holds all logic and is tested on its own, with the
 window, pages and dialogs only binding to it. Two reviews went over every part of it, and every fix
@@ -63,8 +63,8 @@ has a test; the UI tests drive the published app on Windows x64 and ARM64 in CI.
   rests while its window is hidden, and writes hours the way your clock does.
 - The notification area icon comes back after Explorer restarts, and its running-task count and
   pause sign can be read at any display scaling.
-- A new app icon in the Fluent style: a calendar with a clock, with an image of its own for every
-  size from 16 to 256 pixels. The notification area shows the image of its size as it is; at a
+- A new app icon in the Fluent style: a calendar with a clock, with an image of its own for ten
+  sizes from 16 to 256 pixels. The notification area shows the image of its size as it is; at a
   scaling the icon has no image for, the next larger one is made smaller.
 
 ### Quick actions, library and script editor
