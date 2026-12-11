@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="256" height="256">
+  <title>FluentTaskScheduler</title>
+  <defs>
+    <!-- Fluent: 120°-Verlauf, Licht von oben links, monochrome Blau-Rampe -->
+    <linearGradient id="body" x1="0.07" y1="0.25" x2="0.93" y2="0.75">
+      <stop offset="0" stop-color="#479EF5"/>
+      <stop offset="1" stop-color="#1F78D1"/>
+    </linearGradient>
+    <linearGradient id="header" x1="0.07" y1="0.25" x2="0.93" y2="0.75">
+      <stop offset="0" stop-color="#0F6CBD"/>
+      <stop offset="1" stop-color="#0C4E8C"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0.07" y1="0.25" x2="0.93" y2="0.75">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCEBFC"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0.07" y1="0.25" x2="0.93" y2="0.75">
+      <stop offset="0" stop-color="#115EA3"/>
+      <stop offset="1" stop-color="#0A3A66"/>
+    </linearGradient>
+    <!-- Schatten der Uhr wird in die Kalenderform maskiert (separate Metaphern) -->
+    <clipPath id="calClip">
+      <rect x="4" y="7" width="35" height="33" rx="2"/>
+    </clipPath>
+    <filter id="blurA" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <filter id="blurB" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.35"/></filter>
+  </defs>
+
+  <!-- Basis: Kalenderblatt -->
+  <rect x="4" y="7" width="35" height="33" rx="2" fill="url(#body)"/>
+  <path d="M6 7h31a2 2 0 0 1 2 2v7H4V9a2 2 0 0 1 2-2z" fill="url(#header)"/>
+
+  <!-- Tageszellen (Innenradius 1px) -->
+  <g fill="#CFE4FA">
+    <rect x="9"  y="20" width="6" height="5" rx="1"/>
+    <rect x="18.5" y="20" width="6" height="5" rx="1"/>
+    <rect x="28" y="20" width="6" height="5" rx="1"/>
+    <rect x="9"  y="29" width="6" height="5" rx="1"/>
+  </g>
+  <rect x="18.5" y="29" width="6" height="5" rx="1" fill="#FFFFFF"/>
+
+  <!-- Schatten der Uhr, nur auf dem Kalender sichtbar -->
+  <g clip-path="url(#calClip)">
+    <circle cx="35" cy="36" r="11" fill="#062A4D" opacity="0.32" filter="url(#blurA)"/>
+    <circle cx="35" cy="35.4" r="11" fill="#062A4D" opacity="0.28" filter="url(#blurB)"/>
+  </g>
+
+  <!-- Modifier unten rechts: Uhr -->
+  <circle cx="35" cy="35" r="11" fill="url(#rim)"/>
+  <circle cx="35" cy="35" r="8.75" fill="url(#face)"/>
+  <g stroke="#0F548C" stroke-width="2" stroke-linecap="round" fill="none">
+    <path d="M35 29.5V35"/>
+    <path d="M35 35l3.6 2.4"/>
+  </g>
+  <circle cx="35" cy="35" r="1.25" fill="#0F548C"/>
+</svg>
