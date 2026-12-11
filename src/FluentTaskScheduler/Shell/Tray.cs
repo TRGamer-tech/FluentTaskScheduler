@@ -158,7 +158,9 @@ internal sealed class Tray(WindowManager windows, ISettingsStore settings, ITask
             int size = TrayIconImage.SizeAt(_icon.Dpi);
             _icon.SetIcon(TrayIconImage.Create(IconFile, size, _runningTasks, snoozed: snooze.State.Global is not null));
         }
-        catch (Exception ex) when (ex is IOException or ArgumentException or System.Runtime.InteropServices.ExternalException)
+        // A missing or locked icon file, one the user may not read, one that is not an icon, and
+        // what GDI+ reports: the icon then keeps its last drawing, or has none, and the app runs on.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.ExternalException)
         {
             Serilog.Log.Warning(ex, "The notification area icon could not be drawn");
         }
