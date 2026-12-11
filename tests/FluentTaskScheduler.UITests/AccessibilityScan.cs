@@ -28,9 +28,10 @@ internal static class AccessibilityScan
     private const int MostScreenfuls = 20;
 
     /// <summary>
-    /// Scans the window as it is and returns what breaks a rule in <paramref name="part"/> of it.
-    /// The scan leaves <paramref name="name"/>.a11ytest in the artifacts folder for Accessibility
-    /// Insights for Windows to open: every element, what was found on it, and a picture of the window.
+    /// Scans the window as it is and returns what breaks a rule in <paramref name="part"/> of it,
+    /// and is found again by a second scan when the first found anything. Each scan leaves a file
+    /// in the artifacts folder for Accessibility Insights for Windows to open, <paramref name="name"/>.a11ytest
+    /// and <paramref name="name"/>-again.a11ytest: every element, what was found on it, and a picture of the window.
     /// </summary>
     public static List<AccessibilityViolation> Scan(this AppSession app, WindowPart part, string name)
     {
@@ -40,6 +41,23 @@ internal static class AccessibilityScan
         Mouse.Position = new Point(window.Left + window.Width / 2, window.Top + 12);
         Thread.Sleep(300); // what has just opened or scrolled is still moving into place
 
+        List<AccessibilityViolation> found = ScanOnce(app, part, name);
+        if (found.Count == 0) return found;
+
+        // A list that changes while the scan reads it, as the dashboard's upcoming tasks do when one
+        // of Windows' own tasks has run, puts rows away under its hands. A row on its way out can
+        // have lost some of its properties and kept others, which looks to the rules like a row
+        // without the properties a row must have. Such a finding is gone in a second scan; one that
+        // is about the app is found again, on the same element.
+        HashSet<string> foundAgain = ScanOnce(app, part, name + "-again").Select(violation => violation.Key).ToHashSet();
+        List<AccessibilityViolation> confirmed = found.Where(violation => foundAgain.Contains(violation.Key)).ToList();
+        foreach (AccessibilityViolation gone in found.Except(confirmed)) app.Log($"Not found again, so not counted: {gone}");
+        if (confirmed.Count > 0) app.Snapshot(name);
+        return confirmed;
+    }
+
+    private static List<AccessibilityViolation> ScanOnce(AppSession app, WindowPart part, string name)
+    {
         Config config = Config.Builder.ForProcessId(app.Window.Properties.ProcessId.Value)
             .WithOutputFileFormat(OutputFileFormat.A11yTest)
             .WithOutputDirectory(app.ArtifactsDir)
@@ -61,7 +79,6 @@ internal static class AccessibilityScan
 
         app.Log($"Accessibility scan {name}: {found.Count} violation(s) in the {part.ToString().ToLowerInvariant()} " +
                 $"and {accepted} accepted, of {inTheWindow.Count} in the whole window, in {clock.ElapsedMilliseconds} ms");
-        if (found.Count > 0) app.Snapshot(name);
         return found;
     }
 
