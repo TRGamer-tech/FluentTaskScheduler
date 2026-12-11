@@ -59,6 +59,23 @@ internal static class TopLevelWindows
     /// <summary>The top-level window that is on top at <paramref name="point"/>, which a click there goes to; 0 if none is.</summary>
     public static nint RootAt(Point point) => GetAncestor(WindowFromPoint(point), RootRelation);
 
+    /// <summary>
+    /// Waits until the thread of <paramref name="window"/> takes messages again, for at most
+    /// <paramref name="patience"/>. A message sent to a window is answered before the keys that
+    /// are waiting for its thread, so the keys typed before this are taken right after it.
+    /// </summary>
+    /// <returns>False if the thread was still busy when the patience ran out.</returns>
+    public static bool WaitUntilItAnswers(nint window, TimeSpan patience)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            if (SendMessageTimeoutW(window, NoMessage, 0, 0, NormalSend, 1000, out _) != 0) return true;
+        }
+        while (clock.Elapsed < patience);
+        return false;
+    }
+
     /// <summary>Asks <paramref name="window"/> to close, as its close button does.</summary>
     public static void Close(nint window) => PostMessageW(window, CloseMessage, 0, 0);
 
@@ -145,6 +162,8 @@ internal static class TopLevelWindows
     private const uint RootOwnerRelation = 3; // GA_ROOTOWNER
     private const int MinimizeCommand = 6;    // SW_MINIMIZE
     private const uint CloseMessage = 0x0010; // WM_CLOSE
+    private const uint NoMessage = 0x0000;    // WM_NULL: asks nothing, only to be answered
+    private const uint NormalSend = 0x0000;   // SMTO_NORMAL
     private const byte AltKey = 0x12;         // VK_MENU
     private const uint KeyUp = 0x0002;        // KEYEVENTF_KEYUP
 
@@ -173,6 +192,9 @@ internal static class TopLevelWindows
 
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern nint SendMessageTimeoutW(nint window, uint message, nuint wParam, nint lParam, uint flags, uint timeoutMs, out nuint result);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint window);

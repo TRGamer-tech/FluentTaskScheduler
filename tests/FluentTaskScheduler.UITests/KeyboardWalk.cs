@@ -48,7 +48,8 @@ internal static class KeyboardWalk
         while (true)
         {
             // A key can get lost on a build machine, where another program's window may have the
-            // keyboard for a moment. So a press that moved nothing is made once more before it counts.
+            // keyboard for a moment. So a press that moved nothing is made once more before it counts,
+            // but only once the app has answered: see PressAndFollow.
             AutomationElement next = PressAndFollow() ?? PressAndFollow()
                                      ?? throw new InvalidOperationException($"{key} does not move the focus on from {stops[^1]}. The way there: {Listed(stops)}");
             if (Same(next, first)) return stops;
@@ -64,6 +65,12 @@ internal static class KeyboardWalk
             app.Window.WaitForTheForeground();
             if (backwards) Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
             else Keyboard.Type(VirtualKeyShort.TAB);
+
+            // An app that is busy takes the key once it is free again, and answers UI Automation
+            // before that: the focus seems to stay where it was. Twice on the x64 build machine the
+            // task list was busy for longer than a look at the focus waits, the key was pressed a
+            // second time, and both were taken: the walk jumped over the status filter.
+            app.WaitUntilItAnswers();
             return FocusOnceIt(app, focused => !Same(focused, current));
         }
     }

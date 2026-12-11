@@ -49,6 +49,16 @@ public sealed class AppSession : IDisposable
 
     public UIA3Automation Automation => _automation;
 
+    /// <summary>
+    /// Waits until the app has done what it was busy with and takes input again: what was typed
+    /// meanwhile is still waiting, and only then has its effect.
+    /// </summary>
+    public void WaitUntilItAnswers()
+    {
+        if (!TopLevelWindows.WaitUntilItAnswers(_windowHandle, TimeSpan.FromSeconds(30)))
+            throw new InvalidOperationException("The app has not answered for 30 seconds.");
+    }
+
     /// <summary>False once the window is hidden, as it is while the app lives in the notification area only.</summary>
     public bool IsWindowVisible => TopLevelWindows.IsVisible(_windowHandle);
 
