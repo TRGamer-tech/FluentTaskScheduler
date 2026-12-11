@@ -63,6 +63,9 @@ has a test; the UI tests drive the published app on Windows x64 and ARM64 in CI.
   rests while its window is hidden, and writes hours the way your clock does.
 - The notification area icon comes back after Explorer restarts, and its running-task count and
   pause sign can be read at any display scaling.
+- A new app icon in the Fluent style: a calendar with a clock, with an image of its own for every
+  size from 16 to 256 pixels. The notification area shows the image of its size as it is; at a
+  scaling the icon has no image for, the next larger one is made smaller.
 
 ### Quick actions, library and script editor
 - The output of sfc, DISM and other console programs arrives in full and in the right encoding.

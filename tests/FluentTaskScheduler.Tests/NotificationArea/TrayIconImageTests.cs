@@ -36,20 +36,53 @@ public class TrayIconImageTests
         Assert.Equal((badge.Text.Top, badge.Text.Top + 8), (inkedRows.Min(), inkedRows.Max()));
     }
 
+    /// <summary>The icon file has images of these sizes, the smallest drawn for theirs: nothing may scale or blend them.</summary>
     [SkippableTheory]
     [InlineData(16)]
     [InlineData(20)]
     [InlineData(24)]
     [InlineData(32)]
-    public void TheAppsIcon_FillsAnImageOfTheSizeAskedFor(int size)
+    public void AnImageTheFileHasOfTheSizeAskedFor_IsShownAsItIs_PixelForPixel(int size)
     {
         Skip.IfNot(OperatingSystem.IsWindows(), SkipReason);
+        using var icon = new Icon(RepoFiles.AppIcon, size, size);
+        using Bitmap ofTheFile = icon.ToBitmap();
+        Assert.Equal(new Size(size, size), ofTheFile.Size);
 
         using Bitmap image = TrayIconImage.Draw(RepoFiles.AppIcon, size, runningTasks: 0, snoozed: false);
 
         Assert.Equal(new Size(size, size), image.Size);
-        Assert.All(new[] { new Point(size / 2, 0), new Point(0, size / 2), new Point(size / 2, size / 2), new Point(size - 1, size / 2), new Point(size / 2, size - 1) },
-            point => Assert.Equal(255, image.GetPixel(point.X, point.Y).A));
+        Assert.All(Pixels(new Rectangle(0, 0, size, size)), point => Assert.Equal(ofTheFile.GetPixel(point.X, point.Y).ToArgb(), image.GetPixel(point.X, point.Y).ToArgb()));
+    }
+
+    /// <summary>
+    /// 28 pixels is the small icon at a scaling of 175 %, 36 at 225 %, 56 at 350 %. The file has
+    /// no image of these sizes, so the next larger one is made smaller: the picture then takes up
+    /// the same part of the icon as it does in that image, give or take the pixel that rounding
+    /// costs on each side.
+    /// </summary>
+    [SkippableTheory]
+    [InlineData(28)]
+    [InlineData(36)]
+    [InlineData(56)]
+    public void ForASizeTheFileHasNoImageOf_TheNextLargerOneIsMadeSmaller(int size)
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), SkipReason);
+        int larger = IconFile.WidthFor(IconFile.Widths(RepoFiles.AppIcon), size);
+        Assert.True(larger > size, $"The file has an image of {larger} pixels for an icon of {size}.");
+        using var icon = new Icon(RepoFiles.AppIcon, larger, larger);
+        using Bitmap ofTheFile = icon.ToBitmap();
+        Assert.Equal(new Size(larger, larger), ofTheFile.Size);
+
+        using Bitmap image = TrayIconImage.Draw(RepoFiles.AppIcon, size, runningTasks: 0, snoozed: false);
+
+        Assert.Equal(new Size(size, size), image.Size);
+        Rectangle expected = Picture(ofTheFile), actual = Picture(image);
+        float scale = (float)size / larger;
+        Assert.InRange(actual.Left, expected.Left * scale - 1, expected.Left * scale + 1);
+        Assert.InRange(actual.Top, expected.Top * scale - 1, expected.Top * scale + 1);
+        Assert.InRange(actual.Right, expected.Right * scale - 1, expected.Right * scale + 1);
+        Assert.InRange(actual.Bottom, expected.Bottom * scale - 1, expected.Bottom * scale + 1);
     }
 
     [SkippableTheory]
@@ -96,8 +129,15 @@ public class TrayIconImageTests
     }
 
     // Mostly covered by the white figures: the badge's red has hardly any green or blue, and the
-    // app's icon is not this light where the badge lies.
+    // badge lies over the one light part of the app's icon, the face of its clock.
     private static bool IsWhite(Color pixel) => Math.Min(pixel.R, Math.Min(pixel.G, pixel.B)) > 200;
+
+    /// <summary>The rectangle around everything in <paramref name="image"/> that is more opaque than not.</summary>
+    private static Rectangle Picture(Bitmap image)
+    {
+        List<Point> opaque = Pixels(new Rectangle(Point.Empty, image.Size)).Where(point => image.GetPixel(point.X, point.Y).A >= 128).ToList();
+        return Rectangle.FromLTRB(opaque.Min(point => point.X), opaque.Min(point => point.Y), opaque.Max(point => point.X) + 1, opaque.Max(point => point.Y) + 1);
+    }
 
     private static IEnumerable<Point> Pixels(Rectangle area) =>
         from x in Enumerable.Range(area.Left, area.Width)

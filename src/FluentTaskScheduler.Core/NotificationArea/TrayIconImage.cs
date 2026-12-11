@@ -34,23 +34,11 @@ public static class TrayIconImage
 
     internal static Bitmap Draw(string iconFile, int size, int runningTasks, bool snoozed)
     {
-        // The image of the file nearest in size, scaled to the size asked for.
-        using var appIcon = new Icon(iconFile, size, size);
-        using Bitmap appImage = appIcon.ToBitmap();
-
-        var image = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        Bitmap image = AppIcon(iconFile, size);
         using Graphics graphics = Graphics.FromImage(image);
         // Pixel n covers n to n + 1, so that shapes with whole-pixel edges fill whole pixels.
         graphics.PixelOffsetMode = PixelOffsetMode.Half;
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        using (var edges = new ImageAttributes())
-        {
-            // Otherwise the filter blends the outermost pixels with the emptiness beyond the
-            // edges, and they come out faded.
-            edges.SetWrapMode(WrapMode.TileFlipXY);
-            graphics.DrawImage(appImage, new Rectangle(0, 0, size, size), 0, 0, appImage.Width, appImage.Height, GraphicsUnit.Pixel, edges);
-        }
 
         if (snoozed) DrawPauseSign(graphics, TrayIconLayout.PauseSign(size));
         if (runningTasks > 0)
@@ -59,6 +47,33 @@ public static class TrayIconImage
             DrawCount(graphics, count, TrayIconLayout.CountBadge(size, count, besidePauseSign: snoozed));
         }
         return image;
+    }
+
+    /// <summary>
+    /// The app's icon at <paramref name="size"/>. The image the file has of that very size is
+    /// taken as it is, pixel for pixel: the smallest ones are drawn for their size. For a size
+    /// the file has no image of, <see cref="IconFile.WidthFor"/> chooses one to scale.
+    /// </summary>
+    private static Bitmap AppIcon(string iconFile, int size)
+    {
+        int width = IconFile.WidthFor(IconFile.Widths(iconFile), size);
+        using var icon = new Icon(iconFile, width, width);
+        Bitmap frame = icon.ToBitmap();
+        if (frame.Size == new Size(size, size) && frame.PixelFormat == PixelFormat.Format32bppArgb) return frame;
+
+        using (frame)
+        {
+            var image = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using Graphics graphics = Graphics.FromImage(image);
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            using var edges = new ImageAttributes();
+            // Otherwise the filter blends the outermost pixels with the emptiness beyond the
+            // edges, and they come out faded.
+            edges.SetWrapMode(WrapMode.TileFlipXY);
+            graphics.DrawImage(frame, new Rectangle(0, 0, size, size), 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel, edges);
+            return image;
+        }
     }
 
     private static void DrawPauseSign(Graphics graphics, PauseSign sign)
