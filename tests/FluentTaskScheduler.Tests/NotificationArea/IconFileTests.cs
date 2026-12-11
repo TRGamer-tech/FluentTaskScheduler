@@ -41,6 +41,27 @@ public class IconFileTests
         Assert.Equal(48, IconFile.WidthFor([16, 32, 48], 64));
     }
 
+    /// <summary>
+    /// The notification area icon is drawn from the app's icon file, and a drawing that fails
+    /// with an <see cref="ArgumentException"/> leaves the app running with a plain icon: that is
+    /// what System.Drawing throws for a file that is not an icon, and what this throws as well.
+    /// </summary>
+    [Theory]
+    [InlineData(new byte[0])]
+    [InlineData(new byte[] { 0, 0, 1, 0, 0, 0 })]                                   // no images
+    [InlineData(new byte[] { 0, 0, 2, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0 })]   // a cursor
+    [InlineData(new byte[] { 0, 0, 1, 0, 2, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0 })]   // fewer entries than it names
+    [InlineData(new byte[] { 0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 1, 0, 0, 0, 22, 0, 0, 0 })]   // an image beyond the end
+    [InlineData(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10 })]
+    public void AFileThatIsNotAWholeIcon_IsRefused_AsSystemDrawingRefusesIt(byte[] content)
+    {
+        using var folder = new TempFolder();
+        string file = folder.File("broken.ico");
+        File.WriteAllBytes(file, content);
+
+        Assert.Throws<ArgumentException>(() => IconFile.Widths(file));
+    }
+
     /// <summary>One byte holds the width of an image, so the file writes 256 as 0.</summary>
     [Fact]
     public void TheWidths_AreReadFromTheEntriesOfTheFile_Where0StandsFor256()

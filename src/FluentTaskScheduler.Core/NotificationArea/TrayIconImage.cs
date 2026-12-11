@@ -56,8 +56,7 @@ public static class TrayIconImage
     /// </summary>
     private static Bitmap AppIcon(string iconFile, int size)
     {
-        int width = IconFile.WidthFor(IconFile.Widths(iconFile), size);
-        using var icon = new Icon(iconFile, width, width);
+        using Icon icon = IconFile.ImageFor(iconFile, size);
         Bitmap frame = icon.ToBitmap();
         if (frame.Size == new Size(size, size) && frame.PixelFormat == PixelFormat.Format32bppArgb) return frame;
 

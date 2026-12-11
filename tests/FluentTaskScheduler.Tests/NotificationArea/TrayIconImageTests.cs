@@ -1,6 +1,8 @@
 using System.Drawing;
+using System.Drawing.Imaging;
 using FluentTaskScheduler.NotificationArea;
 using FluentTaskScheduler.Tests.Library;
+using FluentTaskScheduler.Tests.Support;
 
 namespace FluentTaskScheduler.Tests.NotificationArea;
 
@@ -56,33 +58,38 @@ public class TrayIconImageTests
     }
 
     /// <summary>
-    /// 28 pixels is the small icon at a scaling of 175 %, 36 at 225 %, 56 at 350 %. The file has
-    /// no image of these sizes, so the next larger one is made smaller: the picture then takes up
-    /// the same part of the icon as it does in that image, give or take the pixel that rounding
-    /// costs on each side.
+    /// An icon of three images, each of one colour, tells from the colour of what is drawn which
+    /// image it was drawn from. 28 pixels is the small icon at a scaling of 175 %: the image of 32
+    /// is made smaller rather than the nearer one of 24 larger. 64 has to come from the image of
+    /// 256, which System.Drawing would pass over for the one of 32.
     /// </summary>
     [SkippableTheory]
-    [InlineData(28)]
-    [InlineData(36)]
-    [InlineData(56)]
-    public void ForASizeTheFileHasNoImageOf_TheNextLargerOneIsMadeSmaller(int size)
+    [InlineData(24, 24)]
+    [InlineData(28, 32)]
+    [InlineData(64, 256)]
+    public void TheIcon_IsDrawnFromTheImageOfItsSize_ElseFromTheNextLargerOne(int size, int drawnFrom)
     {
         Skip.IfNot(OperatingSystem.IsWindows(), SkipReason);
-        int larger = IconFile.WidthFor(IconFile.Widths(RepoFiles.AppIcon), size);
-        Assert.True(larger > size, $"The file has an image of {larger} pixels for an icon of {size}.");
-        using var icon = new Icon(RepoFiles.AppIcon, larger, larger);
-        using Bitmap ofTheFile = icon.ToBitmap();
-        Assert.Equal(new Size(larger, larger), ofTheFile.Size);
+        var colours = new Dictionary<int, Color>
+        {
+            [24] = Color.FromArgb(200, 40, 40),
+            [32] = Color.FromArgb(40, 40, 200),
+            [256] = Color.FromArgb(40, 160, 40)
+        };
+        using var folder = new TempFolder();
+        string file = folder.File("three-colours.ico");
+        File.WriteAllBytes(file, IconOfOneColourEach(colours));
 
-        using Bitmap image = TrayIconImage.Draw(RepoFiles.AppIcon, size, runningTasks: 0, snoozed: false);
+        using Bitmap image = TrayIconImage.Draw(file, size, runningTasks: 0, snoozed: false);
 
+        Color expected = colours[drawnFrom];
         Assert.Equal(new Size(size, size), image.Size);
-        Rectangle expected = Picture(ofTheFile), actual = Picture(image);
-        float scale = (float)size / larger;
-        Assert.InRange(actual.Left, expected.Left * scale - 1, expected.Left * scale + 1);
-        Assert.InRange(actual.Top, expected.Top * scale - 1, expected.Top * scale + 1);
-        Assert.InRange(actual.Right, expected.Right * scale - 1, expected.Right * scale + 1);
-        Assert.InRange(actual.Bottom, expected.Bottom * scale - 1, expected.Bottom * scale + 1);
+        Assert.All(Pixels(new Rectangle(0, 0, size, size)), point =>
+        {
+            Color pixel = image.GetPixel(point.X, point.Y);
+            Assert.True(Math.Abs(pixel.R - expected.R) <= 3 && Math.Abs(pixel.G - expected.G) <= 3 && Math.Abs(pixel.B - expected.B) <= 3 && pixel.A >= 252,
+                $"The pixel at {point} is {pixel}, where the image of {drawnFrom} pixels is {expected}.");
+        });
     }
 
     [SkippableTheory]
@@ -132,11 +139,41 @@ public class TrayIconImageTests
     // badge lies over the one light part of the app's icon, the face of its clock.
     private static bool IsWhite(Color pixel) => Math.Min(pixel.R, Math.Min(pixel.G, pixel.B)) > 200;
 
-    /// <summary>The rectangle around everything in <paramref name="image"/> that is more opaque than not.</summary>
-    private static Rectangle Picture(Bitmap image)
+    /// <summary>An icon file with an opaque square image of one colour for each width, the images stored as PNG, as Windows allows.</summary>
+    private static byte[] IconOfOneColourEach(IReadOnlyDictionary<int, Color> colours)
     {
-        List<Point> opaque = Pixels(new Rectangle(Point.Empty, image.Size)).Where(point => image.GetPixel(point.X, point.Y).A >= 128).ToList();
-        return Rectangle.FromLTRB(opaque.Min(point => point.X), opaque.Min(point => point.Y), opaque.Max(point => point.X) + 1, opaque.Max(point => point.Y) + 1);
+        List<byte[]> images = colours.Select(pair =>
+        {
+            using var bitmap = new Bitmap(pair.Key, pair.Key, PixelFormat.Format32bppArgb);
+            using (Graphics graphics = Graphics.FromImage(bitmap)) graphics.Clear(pair.Value);
+            using var png = new MemoryStream();
+            bitmap.Save(png, ImageFormat.Png);
+            return png.ToArray();
+        }).ToList();
+
+        using var file = new MemoryStream();
+        using (var writer = new BinaryWriter(file))
+        {
+            writer.Write((ushort)0);
+            writer.Write((ushort)1);
+            writer.Write((ushort)colours.Count);
+            int dataAt = 6 + 16 * colours.Count;
+            foreach (var (width, image) in colours.Keys.Zip(images))
+            {
+                byte widthByte = (byte)(width == 256 ? 0 : width);
+                writer.Write(widthByte);        // width
+                writer.Write(widthByte);        // height
+                writer.Write((byte)0);          // colours of a palette: none
+                writer.Write((byte)0);
+                writer.Write((ushort)1);        // planes
+                writer.Write((ushort)32);       // bits per pixel
+                writer.Write(image.Length);
+                writer.Write(dataAt);
+                dataAt += image.Length;
+            }
+            foreach (byte[] image in images) writer.Write(image);
+        }
+        return file.ToArray();
     }
 
     private static IEnumerable<Point> Pixels(Rectangle area) =>
