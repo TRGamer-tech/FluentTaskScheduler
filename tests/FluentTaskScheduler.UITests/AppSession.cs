@@ -114,8 +114,7 @@ public sealed class AppSession : IDisposable
         var automation = new UIA3Automation();
         try
         {
-            var window = app.GetMainWindow(automation, TimeSpan.FromSeconds(60))
-                         ?? throw new InvalidOperationException("The app did not show a main window within 60 s.");
+            Window window = MainWindowOf(app, automation);
             BringToFront(app, window);
             return new AppSession(app, automation, window, artifacts, data);
         }
@@ -126,6 +125,44 @@ public sealed class AppSession : IDisposable
             throw;
         }
     }
+
+    /// <summary>
+    /// The app's main window, once the app answers UI Automation. The window is there a moment
+    /// before the app has loaded its first page, and UI Automation gives up on a question that
+    /// the app does not answer within two seconds: on the x64 build machine a start failed so.
+    /// So the app is first given the time to take messages again, and a question that still
+    /// times out, because the app was busy again at once, is asked once more.
+    /// </summary>
+    private static Window MainWindowOf(Application app, UIA3Automation automation)
+    {
+        var patience = TimeSpan.FromSeconds(60);
+        var clock = Stopwatch.StartNew();
+        app.WaitWhileMainHandleIsMissing(patience);
+        nint handle = app.MainWindowHandle;
+        if (handle == 0) throw new InvalidOperationException("The app did not show a main window within 60 s.");
+
+        while (true)
+        {
+            TopLevelWindows.WaitUntilItAnswers(handle, patience);
+            try
+            {
+                return app.GetMainWindow(automation, patience) ?? throw new InvalidOperationException("The app's main window has gone.");
+            }
+            catch (Exception ex) when (IsTimeout(ex) && clock.Elapsed < patience)
+            {
+                Console.WriteLine($"The app did not answer UI Automation in time during its start, {clock.Elapsed.TotalSeconds:0.0} s after it was started: asking again.");
+            }
+        }
+    }
+
+    private const int TimeoutError = 1460;                              // ERROR_TIMEOUT
+    private const int TimeoutResult = unchecked((int)0x800705B4);       // the same as an HRESULT
+
+    private static bool IsTimeout(Exception ex) =>
+        ex is TimeoutException
+        || ex is System.ComponentModel.Win32Exception { NativeErrorCode: TimeoutError or TimeoutResult }
+        || ex.HResult == TimeoutResult
+        || (ex.InnerException is { } inner && IsTimeout(inner));
 
     /// <summary>Where the app keeps its settings and state, in place of the folder of whoever runs it.</summary>
     private const string DataFolderVariable = "FLUENTTASKSCHEDULER_DATA";
