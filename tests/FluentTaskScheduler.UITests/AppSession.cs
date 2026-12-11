@@ -260,6 +260,10 @@ public sealed class AppSession : IDisposable
                 Console.WriteLine($"Minimizing {what}: it {problem}.");
                 TopLevelWindows.Minimize(window);
             }
+            else if (IsANotification(window, process) && GoesByItself(window, what, problem))
+            {
+                return;
+            }
             else
             {
                 Console.WriteLine($"Ending {what}: it {problem}.");
@@ -273,6 +277,29 @@ public sealed class AppSession : IDisposable
             Console.WriteLine($"{what} could not be got out of the way: {ex.Message}");
         }
         Thread.Sleep(500);
+    }
+
+    /// <summary>
+    /// A notification of Windows, such as AutoPlay's about a drive, shown above the notification
+    /// area by the program that also holds the notification center.
+    /// </summary>
+    private static bool IsANotification(nint window, int process) =>
+        TopLevelWindows.ClassOf(window) == "Windows.UI.Core.CoreWindow" && ProgramName(process) == "ShellExperienceHost"
+        && TopLevelWindows.TitleOf(window) == "New notification";
+
+    /// <summary>
+    /// Waits for a notification to leave the screen by itself, as it does after a few seconds,
+    /// into the notification center. Ending the program that shows it would not do: started
+    /// again by Windows, it shows the notification anew, and on the build machines AutoPlay's came
+    /// back three times in a row so.
+    /// </summary>
+    /// <returns>False if it was still there after half a minute.</returns>
+    private static bool GoesByItself(nint window, string what, string problem)
+    {
+        Console.WriteLine($"Waiting for {what} to go by itself: it {problem}.");
+        if (Retry.WhileTrue(() => TopLevelWindows.IsShowing(window), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Success) return true;
+        Console.WriteLine($"{what} is still there after half a minute.");
+        return false;
     }
 
     /// <summary>

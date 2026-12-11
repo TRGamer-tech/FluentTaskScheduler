@@ -42,6 +42,14 @@ internal static class TopLevelWindows
 
     public static bool IsVisible(nint window) => IsWindowVisible(window);
 
+    /// <summary>
+    /// Whether <paramref name="window"/> shows on the screen: it exists, is not hidden, and is not
+    /// cloaked, which is how Windows puts away many windows of its own without hiding them.
+    /// </summary>
+    public static bool IsShowing(nint window) =>
+        IsWindow(window) && IsWindowVisible(window)
+        && !(DwmGetWindowAttribute(window, Cloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0);
+
     public static bool IsMinimized(nint window) => IsIconic(window);
 
     /// <summary>The visible top-level windows, the topmost first.</summary>
@@ -173,6 +181,7 @@ internal static class TopLevelWindows
     private const uint KeyUp = 0x0002;        // KEYEVENTF_KEYUP
 
     private const uint ExtendedFrameBounds = 9;  // DWMWA_EXTENDED_FRAME_BOUNDS
+    private const uint Cloaked = 14;             // DWMWA_CLOAKED
     private const uint Popup = 0x80000000;       // WS_POPUP
     private const uint ToolWindow = 0x00000080;  // WS_EX_TOOLWINDOW: no button in the taskbar
     private const uint NeverActive = 0x08000000; // WS_EX_NOACTIVATE
@@ -236,6 +245,12 @@ internal static class TopLevelWindows
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(nint window);
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")]
+    private static extern int DwmGetWindowAttribute(nint window, uint attribute, out int value, int size);
 
     [DllImport("user32.dll")]
     private static extern bool IsIconic(nint window);
