@@ -7,11 +7,11 @@ $version       = '2.0.0'
 $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'ARM64')
 
 $pkgUrl = "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V$version/Setup-x64.msi"
-$pkgHash = '852F1F51B8F250B94C0A1D458F43E03B0E9FFB3883B50286BCEFDE2F5AFD83C4'
+$pkgHash = '1B5778CC2E4D864D0DC002A20387CCF52C2D73094E845A625B93478A1CA710C4'
 
 if ($isArm64) {
     $pkgUrl = "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V$version/Setup-arm64.msi"
-    $pkgHash = '4AE2C3E159321EE16947167198BBB4344FC44DCA45EC964CC53159831B16C812'
+    $pkgHash = '0C7E60BFDCB69E8D965BC4B69CCCF1EC4973B18BC6893EACF9E41C5181BF6611'
 }
 
 # Chocolatey's helpers take one installer for 32-bit and one for 64-bit Windows, and none for
