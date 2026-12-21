@@ -392,44 +392,52 @@ public sealed class TaskTests : IDisposable
         Assert.True(rows > 1, $"The list shows {rows} task(s) instead of the tasks of all folders.");
     }
 
+    /// <summary>
+    /// New task in the pane is for the folder the list shows, as it is in the toolbar. That goes
+    /// for another page as well: the list is still on its folder there, and the tree in the pane
+    /// goes on highlighting it.
+    /// </summary>
     [Fact]
-    public void NewTaskInThePane_IsForTheFolderShown_WhichStaysTheOneRemembered()
+    public void NewTaskInThePane_GoesIntoTheFolderShown_FromAnyPage_AndTheListStaysOnThatFolder()
     {
         _windows.CreateDaily("Chosen last time");
         using var app = AppSession.Launch("last-folder-new-task", AppSession.FirstRunDone(("LastFolderPath", _windows.Folder)));
         Assert.True(app.Find(RowNamed("Chosen last time"), 20000) != null, "The list does not show the task of the folder chosen last.");
 
         app.Require("NavAdd").Press();
-        app.Require("EditorName", 20000);
-        app.Snapshot("editor");
-        app.Require("CloseButton").Press();
-        Assert.True(AppSession.Eventually(() => app.Find("EditorName", 500) == null), "The editor did not close.");
+        SaveANewTaskInTheFolder(app, "Made from the pane");
+        AssertTheListIsOnTheFolder(app, tasks: 2);
 
-        // Had New task switched the list to all tasks, the task would have gone into the root folder.
-        int rows = RowsIn(app);
-        Assert.True(rows == 1, $"After the editor, the list shows {rows} tasks instead of the one in the folder.");
+        app.Require("NavQuickActions").Press();
+        Assert.True(app.Find(element => element.AutomationId == "PageTitle" && element.Name == "Quick Actions", 30000) != null, "The quick actions did not open.");
+        app.Require("NavAdd").Press();
+        SaveANewTaskInTheFolder(app, "Made from another page");
+        AssertTheListIsOnTheFolder(app, tasks: 3);
+
         Wait(); // settings are written half a second after a change
         Assert.Equal(_windows.Folder, app.SavedSetting("LastFolderPath"));
     }
 
+    /// <summary>
+    /// A task made from a template is a new task like any other: it goes into the folder the list
+    /// shows, and the list then shows it there.
+    /// </summary>
     [Fact]
-    public void ATemplateOpenedAfterPressingTheLibraryAgain_LeavesTheFolderChosenLast()
+    public void ATaskFromATemplate_GoesIntoTheFolderShown_AndTheListStaysOnThatFolder()
     {
         _windows.CreateDaily("Chosen last time");
         using var app = AppSession.Launch("last-folder-template", AppSession.FirstRunDone(("LastFolderPath", _windows.Folder)));
         Assert.True(app.Find(RowNamed("Chosen last time"), 20000) != null, "The list does not show the task of the folder chosen last.");
 
         // Pressing the entry that is selected already leaves an invocation pending in the pane,
-        // which the navigation view hands on to the entry the app selects next: All tasks, for
-        // the template's editor.
+        // which the navigation view hands on with the next change of the selection. The list of
+        // one folder selects no entry, so here it comes with none, and the folder must stay.
         app.Require("NavScriptLibrary").Press();
         app.Require("Template.TempCleanup", 20000);
         app.Require("NavScriptLibrary").Press();
         app.Require("Template.TempCleanup").Press();
-        app.Require("EditorName", 20000);
-        app.Snapshot("editor");
-        app.Require("CloseButton").Press();
-        Assert.True(AppSession.Eventually(() => app.Find("EditorName", 500) == null), "The editor did not close.");
+        SaveANewTaskInTheFolder(app, "Made from a template");
+        AssertTheListIsOnTheFolder(app, tasks: 2);
 
         Wait(); // settings are written half a second after a change
         Assert.Equal(_windows.Folder, app.SavedSetting("LastFolderPath"));
@@ -490,6 +498,42 @@ public sealed class TaskTests : IDisposable
     private static void OpenFolderlessList(AppSession app) => app.Require("NavAllTasks").Press();
 
     private static int RowsIn(AppSession app) => AppSession.Walk(app.Require("TaskList")).Count(element => element.ControlType == ControlType.ListItem);
+
+    /// <summary>
+    /// Fills in the editor that has just opened for a new task, with a command that does nothing,
+    /// and saves it. The task has to go into the test's folder: had the list been switched to all
+    /// tasks on the way to the editor, it would go into the root folder instead.
+    /// </summary>
+    private void SaveANewTaskInTheFolder(AppSession app, string task)
+    {
+        // Under a name of its own: a task that went into the root folder after all is removed by that name.
+        string name = $"FtsUiTests_{Guid.NewGuid().ToString("N")[..8]} {task}";
+        app.Require("EditorName", 20000).AsTextBox().Text = name;
+        app.Require("EditorProgram").AsTextBox().Text = "cmd.exe";
+        app.Require("EditorArguments").AsTextBox().Text = "/c exit 0";
+        app.Snapshot("editor");
+        app.Require("PrimaryButton").AsButton().Invoke();
+        try
+        {
+            Assert.True(AppSession.Eventually(() => _windows.Exists(name) || WindowsTasks.Root.Exists(name)), "The task was not created. " + ProblemsShown(app));
+            Assert.True(_windows.Exists(name), "The task went into the root folder instead of the folder the list shows.");
+        }
+        finally
+        {
+            WindowsTasks.Root.Delete(name);
+        }
+        Assert.True(AppSession.Eventually(() => app.Find("EditorName", 500) == null), "The editor did not close.");
+    }
+
+    /// <summary>The list shows the tasks of the test's folder and no others, and the pane does not say that it shows all tasks.</summary>
+    private static void AssertTheListIsOnTheFolder(AppSession app, int tasks)
+    {
+        int rows = 0;
+        bool onTheFolder = AppSession.Eventually(() => (rows = RowsIn(app)) == tasks);
+        app.Snapshot("list");
+        Assert.True(onTheFolder, $"The list shows {rows} tasks instead of the {tasks} in the folder.");
+        Assert.False(app.Require("NavAllTasks").Patterns.SelectionItem.Pattern.IsSelected.Value, "The pane says that the list shows all tasks.");
+    }
 
     /// <summary>A click on a row shows the task's details; the editor is one button further.</summary>
     private static void OpenEditor(AppSession app, string taskName)
