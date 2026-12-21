@@ -1101,8 +1101,8 @@ public sealed class TaskMoveMessageTests : IDisposable
     }
 
     [Theory]
-    [InlineData(@"\Reports", @"\Reports\Old\Backup", @"\Reports\Old")]
-    [InlineData(@"", @"\Backup", "Library")]
+    [InlineData(@"\Reports\Old", @"\Reports\Old\Backup", @"\Reports\Old")]
+    [InlineData(@"\", @"\Backup", "Library")]
     public async Task AMoveOntoATakenName_NamesTheFolder_TheTopOneByItsName(string target, string taken, string named)
     {
         await _tasks.ReloadAsync();
