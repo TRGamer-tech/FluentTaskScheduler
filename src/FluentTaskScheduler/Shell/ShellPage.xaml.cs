@@ -74,15 +74,20 @@ public sealed partial class ShellPage : Page, IShellNavigator
     public void Open(string tag)
     {
         _folders.ShowLastChoice();
-        if (tag == "Tasks") ShowTaskList();
-        else Navigate(tag);
+        Navigate(tag);
     }
 
-    /// <summary>Shows the page with the given tag and selects its entry in the pane.</summary>
+    /// <summary>
+    /// Shows the page with the given tag and selects its entry in the pane. The task list is shown
+    /// as it is, on the folder it shows.
+    /// </summary>
     public void Navigate(string tag)
     {
         if (!Destinations.ContainsKey(tag)) tag = StartPage;
-        SelectInPane(NavView.FooterMenuItems.OfType<NavigationViewItem>().First(item => (string?)item.Tag == tag));
+
+        // The list's entry stands for the tasks of all folders: selecting it would take the list off its folder.
+        if (tag == "Tasks") ShowTaskList();
+        else SelectInPane(NavView.FooterMenuItems.OfType<NavigationViewItem>().First(item => (string?)item.Tag == tag));
     }
 
     /// <param name="backdrop">One of the states in BackdropStates: Solid, Mica or Oled.</param>
@@ -90,22 +95,27 @@ public sealed partial class ShellPage : Page, IShellNavigator
 
     public void ShowTask(string taskPath)
     {
-        Navigate("Tasks");
+        // The list keeps its folder if the task is in it, and otherwise shows all tasks.
+        ShowTaskList();
         _ = _windowServices.GetRequiredService<TasksPage>().ShowAsync(taskPath);
     }
 
     public Task<string?> CreateTaskAsync(TaskDraft template)
     {
-        Navigate("Tasks");
+        // As with New task in the pane, the task goes into the folder the list shows.
+        ShowTaskList();
         return _windowServices.GetRequiredService<TasksPage>().CreateTaskAsync(template);
     }
 
     public void ShowScriptEditor() => Navigate("ScriptEditor");
 
-    /// <summary>Switches to the task list and opens the dialog that snoozes all tasks until a moment of the user's choosing.</summary>
+    /// <summary>
+    /// Switches to the task list and opens the dialog that snoozes all tasks until a moment of the
+    /// user's choosing. It snoozes all tasks whatever the list shows, so the list keeps its folder.
+    /// </summary>
     public void ShowSnoozeDialog()
     {
-        Navigate("Tasks");
+        ShowTaskList();
         _ = _windowServices.GetRequiredService<TasksPage>().ShowSnoozeDialogAsync();
     }
 
@@ -166,14 +176,8 @@ public sealed partial class ShellPage : Page, IShellNavigator
     /// <summary>Shows the task list as it is, with the tasks of one folder or of all, and the pane in step with it.</summary>
     private void ShowTaskList()
     {
-        if (_tasks.FolderPath is null)
-        {
-            Navigate("Tasks");
-            return;
-        }
-
         // The task list of one folder is no entry of the pane; none of them is selected then.
-        SelectInPane(null);
+        SelectInPane(_tasks.FolderPath is null ? NavAllTasks : null);
         Show("Tasks");
     }
 

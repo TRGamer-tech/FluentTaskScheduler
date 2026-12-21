@@ -5,8 +5,9 @@ using FlaUI.Core.Tools;
 namespace FluentTaskScheduler.UITests;
 
 /// <summary>
-/// The dashboard, following what happens to tasks while it is open. It learns of that from the
-/// history Windows records, which the tests switch on for their duration.
+/// The dashboard: that it follows what happens to tasks while it is open, and where its entries
+/// lead. It learns of what happens from the history Windows records, which the tests that need it
+/// switch on for their duration.
 /// </summary>
 public sealed class DashboardTests : IDisposable
 {
@@ -50,9 +51,60 @@ public sealed class DashboardTests : IDisposable
         AutomationElement? entry = app.Find(e => e.ControlType == ControlType.ListItem && e.Name.StartsWith("Logged, Succeeded, ", StringComparison.Ordinal), 60000);
         app.Snapshot("logged");
         Assert.True(entry != null, "The run of the task did not appear in the dashboard's log.");
+        ScrollToAndClick(app, entry);
 
-        // The log is the last part of the page, below what the window shows. The page scrolls and
-        // the list does not, so the page is scrolled until the whole entry is in view.
+        Assert.True(app.Find(e => e.AutomationId == "PageTitle" && e.Name == "Scheduled Tasks", 20000) != null, "The entry did not lead to the task list.");
+        AutomationElement? row = app.Find(e => e.ControlType == ControlType.ListItem && e.Name == "Logged" && e.Parent?.AutomationId == "TaskList", 20000);
+        app.Snapshot("task-list");
+        Assert.True(row != null && row.Patterns.SelectionItem.Pattern.IsSelected.Value, "The task list does not show the task as selected.");
+    }
+
+    /// <summary>
+    /// A task of another folder than the one the list shows is shown among the tasks of all
+    /// folders. That is the app's doing and not the user's choice, so the app still opens on the
+    /// folder the user chose last.
+    /// </summary>
+    [Fact]
+    public void ATaskOfAnotherFolder_IsShownAmongAllTasks_WithoutThatCountingAsTheUsersChoice()
+    {
+        const string running = "Runs elsewhere";
+        _windows.CreateDaily("Chosen last time");
+        using var elsewhere = new WindowsTasks();
+        elsewhere.Create(running, NotificationAreaIcon.RunningTaskXml);
+        using var app = AppSession.Launch("dashboard-other-folder", AppSession.FirstRunDone(("LastFolderPath", _windows.Folder)));
+
+        // The second time, the list shows all tasks already, and on the way there the app selects
+        // the pane's entry for them. Pressing the dashboard's entry again leaves an invocation
+        // pending, which the navigation view hands on to that entry as if the user had chosen it.
+        for (int time = 1; time <= 2; time++)
+        {
+            if (!elsewhere.IsRunning(running)) elsewhere.Start(running);
+            Assert.True(AppSession.Eventually(() => elsewhere.IsRunning(running)), "The task that the dashboard is to list did not start.");
+
+            app.Require("NavDashboard").Press();
+            app.Require("NavDashboard").Press();
+            AutomationElement? entry = app.Find(e => e.ControlType == ControlType.ListItem && e.Name == running, 60000);
+            app.Snapshot("running");
+            Assert.True(entry != null, "The dashboard does not list the running task.");
+            ScrollToAndClick(app, entry);
+
+            Assert.True(app.Find(e => e.AutomationId == "PageTitle" && e.Name == "Scheduled Tasks", 20000) != null, "The entry did not lead to the task list.");
+            AutomationElement? row = app.Find(e => e.ControlType == ControlType.ListItem && e.Name == running && e.Parent?.AutomationId == "TaskList", 20000);
+            app.Snapshot("task-list");
+            Assert.True(row != null && row.Patterns.SelectionItem.Pattern.IsSelected.Value, "The task list does not show the task as selected.");
+            Assert.True(app.Require("NavAllTasks").Patterns.SelectionItem.Pattern.IsSelected.Value, "The pane does not say that the list shows all tasks.");
+        }
+
+        Thread.Sleep(600); // settings are written half a second after a change
+        Assert.Equal(_windows.Folder, app.SavedSetting("LastFolderPath"));
+    }
+
+    /// <summary>
+    /// Clicks an entry of one of the page's lists. The page scrolls and its lists do not, so the
+    /// page is scrolled until the whole entry is in view.
+    /// </summary>
+    private static void ScrollToAndClick(AppSession app, AutomationElement entry)
+    {
         AutomationElement page = app.Require("DashboardScroller");
         bool inView = Retry.WhileFalse(() =>
         {
@@ -63,11 +115,6 @@ public sealed class DashboardTests : IDisposable
         app.Snapshot("in-view");
         Assert.True(inView, "The entry could not be scrolled into view.");
         entry.Click();
-
-        Assert.True(app.Find(e => e.AutomationId == "PageTitle" && e.Name == "Scheduled Tasks", 20000) != null, "The entry did not lead to the task list.");
-        AutomationElement? row = app.Find(e => e.ControlType == ControlType.ListItem && e.Name == "Logged" && e.Parent?.AutomationId == "TaskList", 20000);
-        app.Snapshot("task-list");
-        Assert.True(row != null && row.Patterns.SelectionItem.Pattern.IsSelected.Value, "The task list does not show the task as selected.");
     }
 
     private static int TotalTasks(AppSession app, int timeoutMs = 5000) => int.Parse(app.Require("TotalTasksFigure", timeoutMs).Name);
