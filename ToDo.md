@@ -26,7 +26,7 @@
 
 # Changelog:
 
-## [V2.0.0] - 2026-12-11
+## [V2.0.0] - 2026-12-21
 
 The app was rebuilt on a Core library that holds all logic and is tested on its own, with the
 window, pages and dialogs only binding to it. Two reviews went over every part of it, and every fix
@@ -50,7 +50,8 @@ has a test; the UI tests drive the published app on Windows x64 and ARM64 in CI.
 ### Tasks and folders
 - Renaming or moving a task or folder updates the completion actions of other tasks that start it,
   and keeps its snooze. A task Windows protects is left where it was instead of being copied.
-- The task list opens on the folder you chose last.
+- The task list opens on the folder you chose last. A new task goes into the folder the list shows,
+  also one made from a template or a script of the library.
 - The editor suggests saved tags as well as categories, and separates tags at a Japanese or Chinese
   comma too.
 - The task details fit a narrow window, and every failure is told in the app's language.

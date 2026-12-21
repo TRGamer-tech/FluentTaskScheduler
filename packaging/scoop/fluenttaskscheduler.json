@@ -10,11 +10,11 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Portable-x64.zip",
-            "hash": "d095390d35e0e85457ac2768952b08cd96267a0e76df68885779673f4c27c635"
+            "hash": "b177451436f9d6e21f8160d7659d424cb302dc9c31edd6d4937df635b47bd104"
         },
         "arm64": {
             "url": "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Portable-arm64.zip",
-            "hash": "f0a48069c894d59d2b8dc6bcc61383c697ea15ddf196a154f1db4cb31295b5a5"
+            "hash": "cf9ab57dfcdf2903b36078e0b8ae63ea72b1f936b8f4ffe91b643c015218d387"
         }
     },
     "bin": "current\\FluentTaskScheduler.exe",

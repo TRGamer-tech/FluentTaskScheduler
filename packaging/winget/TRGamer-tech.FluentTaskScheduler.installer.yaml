@@ -11,11 +11,11 @@ UpgradeBehavior: install
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-x64.msi
-    InstallerSha256: 1B5778CC2E4D864D0DC002A20387CCF52C2D73094E845A625B93478A1CA710C4
-    ProductCode: "{FD56B08B-A4CF-4D10-B5A8-3C3C596879F2}"
+    InstallerSha256: 289CEF18D62CC7560E8B8FCCE343147513C61F8EA13F9A8789DB89606D0B839D
+    ProductCode: "{0F8B6012-0447-49AD-9F4E-0DCA208F7CDA}"
   - Architecture: arm64
     InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-arm64.msi
-    InstallerSha256: 0C7E60BFDCB69E8D965BC4B69CCCF1EC4973B18BC6893EACF9E41C5181BF6611
-    ProductCode: "{97774602-9918-4EE7-9B48-94F3AACC5381}"
+    InstallerSha256: 20A45D3E0981BB27D3582CEE6260746F479BD4872F54DCB7B412366460DDD142
+    ProductCode: "{46546081-4B45-4ABD-8E0F-82F75D5E38F7}"
 ManifestType: installer
 ManifestVersion: 1.12.0
