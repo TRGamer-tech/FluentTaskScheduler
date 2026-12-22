@@ -48,8 +48,8 @@ public class TrayTests
     }
 
     /// <summary>
-    /// The icon counts the running tasks as soon as it is there, on another thread. It has the
-    /// number ready when the UI thread is gone already, and that used to crash the app.
+    /// The icon counts the running tasks as soon as it is there, on another thread. Now and then
+    /// it had the number ready when the UI thread was gone already, and that crashed the app.
     /// </summary>
     [Fact]
     public void AskedToEndDuringItsStart_TheAppEndsWithoutACrash()
