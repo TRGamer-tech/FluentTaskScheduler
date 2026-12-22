@@ -48,7 +48,7 @@ public static class DataFolderDeletion
         try
         {
             if (isFolder) Directory.Delete(path, recursive: true);
-            else File.Delete(path);
+            else AppFiles.Delete(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -120,6 +120,17 @@ public sealed class DataFolderDeletionTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_temp.Path));
     }
 
+    [Fact]
+    public void AReadOnlyFile_GoesAsWell()
+    {
+        Write(Paths.DataFolder, ["settings.json"]);
+        File.SetAttributes(Path.Combine(Paths.DataFolder, "settings.json"), FileAttributes.ReadOnly);
+
+        DataFolderDeletion.Run(Paths);
+
+        Assert.False(Directory.Exists(Paths.DataFolder));
+    }
+
     [SkippableFact]
     public void AFileThatIsInUse_Stays_AndTheRestGoes()
     {

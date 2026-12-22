@@ -75,6 +75,15 @@ internal static class AppFiles
         return Files.Any(file => Is(file, name)) ? AppFileKind.File : null;
     }
 
+    /// <summary>Deletes a file, also a read-only one, which Windows does not delete as it is.</summary>
+    public static void Delete(string file)
+    {
+        if (!File.Exists(file)) return;
+
+        File.SetAttributes(file, FileAttributes.Normal);
+        File.Delete(file);
+    }
+
     /// <summary>For a folder that the app's files have left: it is not left behind empty.</summary>
     public static void RemoveFolderIfEmpty(string folder)
     {
