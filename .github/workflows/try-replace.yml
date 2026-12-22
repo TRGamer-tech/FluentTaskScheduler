@@ -1,0 +1,28 @@
+name: Keep the published 2.0.0
+
+# Temporary: the files of the published 2.0.0, so that its replacement can still be installed over
+# them once the release is gone.
+on:
+  push:
+    branches: [claude/intelligent-bohr-o0h672]
+    paths: ['.github/workflows/try-replace.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir files && cd files
+          gh release download V2.0.0 --repo "$GITHUB_REPOSITORY" --pattern 'Setup-*.msi' --pattern 'Portable-*.zip' --pattern '*-full.nupkg'
+          sha256sum *
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published-2.0.0
+          path: files
+          retention-days: 3
+          compression-level: 0
