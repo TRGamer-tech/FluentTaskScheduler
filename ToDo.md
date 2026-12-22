@@ -21,10 +21,34 @@
    10 seconds, and the icon is drawn at the size the notification area shows it, with a 9 px digit at
    16 px, for the display the taskbar is on.) There is still no taskbar-button badge, only the tray icon.
 5. ~~Translate the v1.9.0 additions (Snooze, Pipelines, Dashboard analytics, Library/Templates, onboarding slides) into `de-DE`, `ja-JP`, `zh-CN`.~~ (Done: all 217 v1.9.0 keys translated into all three locales; every `.resw` now has identical key counts.)
-6. Submit the Scoop / Chocolatey / WinGet manifests of v2.0.0 once its GitHub Release is published. They are in `packaging/`, written by the release workflow for the files of the draft; CONTRIBUTING.md says where each one goes.
+6. Submit the Scoop / Chocolatey / WinGet manifests of v2.0.1 once its GitHub Release is published. They are in `packaging/`, written by the release workflow for the files of the draft; CONTRIBUTING.md says where each one goes.
 7. ~~**Fix the in-app auto-updater's arch collision before ever uploading `releases.win.json`/`.nupkg` to a GitHub Release.**~~ (Done: Fixed in V1.9.0. Added -c win-x64/win-arm64 at pack time, and pass ExplicitChannel to UpdateOptions).
 
 # Changelog:
+
+## [V2.0.1] - 2026-12-22
+
+### Installing and updating
+- The Setup MSI can take the place of an older version. Over 1.9.0 the one of 2.0.0 left out two
+  files, without which the app did not start, and the old version's uninstall deleted the settings
+  and scripts. Now every file is installed, the user's files are carried over the uninstall, and an
+  installation that broke this way is repaired.
+- An installation for all users looks for updates without administrator rights too. The prompt says
+  that Windows will ask for them, and Windows asks once the user agrees to the restart.
+- After such an update Windows lists the new version as installed, in its Settings and for winget.
+- The Setup asks a running app to end, and the app ends when an installer needs its files or the
+  user signs out. Before, an installer could not close it in the notification area and wanted
+  Windows restarted.
+- The Setup preselects "just for you" if the app is installed for one user.
+
+### Fixes
+- The app could crash while it was closing, when a timer or a finished task still reported to its
+  window.
+
+### Releasing
+- The release workflow completes the MSI after packing it, and installs it over 1.9.0 and over the
+  latest release before it makes a draft: for all users and for one, on x64 and ARM64, with the
+  older version running. The update of an installed 1.9.0 is gone through for all users as well.
 
 ## [V2.0.0] - 2026-12-21
 
