@@ -301,9 +301,10 @@ The exit code is 0 on success, 1 when the command failed and 2 when it was not u
 a snooze prevents counts as failed.
 
 This program is a windowed program as well, and shells do not always wait for those: PowerShell
-waits only when the output goes into a pipeline or a variable, and cmd only inside a batch file.
-Without waiting, the answer appears after the next prompt and `$LASTEXITCODE` still holds the code of
-the command before. In PowerShell, pass the output on:
+waits only when the output goes into a pipeline, and cmd only inside a batch file. Without waiting,
+the answer appears after the next prompt or not at all, and `$LASTEXITCODE` still holds the code of
+the command before. A variable alone is not enough either: `$tasks = & $fts --list` stays empty. In
+PowerShell, pass the output on:
 
 ```powershell
 $tasks = & $fts --list | ConvertFrom-Json

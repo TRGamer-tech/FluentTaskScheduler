@@ -33,6 +33,8 @@
   start of the app deletes it, and so does Delete App Data.
 - The README names the folder `KeptBySetup` where it explains how to delete the app's files by hand,
   and says why a Setup that was interrupted should be run again before the app is started.
+- The README no longer claims that PowerShell waits for the app's answer when it only goes into a
+  variable. It has to be passed on with a pipe, as the examples do.
 
 ## [V2.0.0] - 2026-12-22
 
