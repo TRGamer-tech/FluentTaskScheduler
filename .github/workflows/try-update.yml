@@ -1,7 +1,6 @@
 name: Try the packages
 
-# Temporary: winget and Chocolatey over an installed 1.9.0, and how often the app crashes when it
-# is ended during its start. With the files of a trial run of the release workflow.
+# Temporary: winget with the new manifest, with the files of a trial run of the release workflow.
 on:
   push:
     branches: [claude/intelligent-bohr-o0h672]
@@ -11,17 +10,13 @@ permissions:
   contents: read
   actions: read
 
-env:
-  TRIAL: 51020543605
-
 jobs:
-  packages:
-    name: ${{ matrix.tool }} for ${{ matrix.for }}
+  winget:
+    name: winget for ${{ matrix.for }}
     strategy:
       fail-fast: false
       matrix:
-        tool: [winget, choco]
-        for: [everyone, me]
+        for: [everyone, me, nobody, nobody-machine]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -31,34 +26,7 @@ jobs:
           pattern: Dist-*
           path: Dist
           merge-multiple: true
-          run-id: ${{ env.TRIAL }}
+          run-id: 51020543605
           github-token: ${{ github.token }}
       - shell: pwsh
-        run: ./.github/try-update/packages.ps1 -Tool ${{ matrix.tool }} -For ${{ matrix.for }}
-
-  starts:
-    name: ${{ matrix.build }} ended during its start, part ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        build: [published, mine]
-        part: [1, 2, 3]
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v8
-        if: matrix.build == 'mine'
-        with:
-          name: Dist-x64
-          path: Dist
-          run-id: ${{ env.TRIAL }}
-          github-token: ${{ github.token }}
-      - shell: pwsh
-        run: |
-          if ('${{ matrix.build }}' -eq 'published') {
-            New-Item -ItemType Directory -Force Dist | Out-Null
-            Invoke-WebRequest https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Portable-x64.zip -OutFile Dist/Portable-x64.zip
-          }
-          Expand-Archive Dist/Portable-x64.zip $env:RUNNER_TEMP/portable
-          ./.github/try-update/starts.ps1 -Exe $env:RUNNER_TEMP\portable\current\FluentTaskScheduler.exe
+        run: ./.github/try-update/packages.ps1 -For ${{ matrix.for }}
