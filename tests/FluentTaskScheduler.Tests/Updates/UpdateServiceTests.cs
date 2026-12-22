@@ -125,6 +125,19 @@ public class UpdateServiceTests
     }
 
     [Fact]
+    public async Task AnInstallationForAllUsers_IsOfferedTheUpdateToo_AndHearsOfTheAdministratorRightsBeforehand()
+    {
+        _updater.NeedsAdministrator = true;
+
+        await NewService().OfferRestartAsync(_prompts, Ready);
+
+        Assert.Equal(
+            ["Dialog.UpdateAvailable.Title: Dialog.UpdateAvailable.ContentFormat\n\nDialog.UpdateAvailable.NeedsAdministrator [Dialog.UpdateAvailable.RestartNow] [Dialog.Common.Later]"],
+            _prompts.Shown);
+        Assert.Equal(1, _updater.InstallerStarts);
+    }
+
+    [Fact]
     public async Task DecliningToRestart_ChangesNothing()
     {
         _prompts.Confirm = false;

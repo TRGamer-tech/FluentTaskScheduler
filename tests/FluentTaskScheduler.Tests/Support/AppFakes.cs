@@ -77,6 +77,7 @@ public sealed class FakeReleaseNotes : IReleaseNotesSource
 public sealed class FakeUpdater : IUpdater
 {
     public bool CanUpdate { get; set; } = true;
+    public bool NeedsAdministrator { get; set; }
 
     /// <summary>The version a check finds and downloads; null for none.</summary>
     public string? Available { get; set; }

@@ -93,6 +93,7 @@
   <data name="Dialog.UpdateAvailable.Title" xml:space="preserve"><value>Update Available</value></data>
   <data name="Dialog.UpdateAvailable.ContentFormat" xml:space="preserve"><value>Version {0} has been downloaded and is ready to install.
 Restart now to apply the update?</value></data>
+  <data name="Dialog.UpdateAvailable.NeedsAdministrator" xml:space="preserve"><value>The app is installed for all users, so Windows will ask for administrator rights.</value></data>
   <data name="Dialog.UpdateAvailable.RestartNow" xml:space="preserve"><value>Restart Now</value></data>
   <data name="Main.Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
   <data name="Main.Nav.NewTask" xml:space="preserve"><value>New Task</value></data>
@@ -748,7 +749,7 @@ Restart now to apply the update?</value></data>
   <data name="Settings.About.ReleaseNotes.Desc" xml:space="preserve"><value>See what changed in this version.</value></data>
   <data name="Settings.About.Update.Checking" xml:space="preserve"><value>Checking for updates...</value></data>
   <data name="Settings.About.Update.ReadyFormat" xml:space="preserve"><value>Version {0} has been downloaded. It is installed when you agree to restart the app; if you put that off, the app asks again the next time it starts.</value></data>
-  <data name="Settings.About.Update.Unavailable" xml:space="preserve"><value>This copy of the app cannot update itself. Update it the way you installed it, for example with winget, Scoop or Chocolatey, or download the latest version from GitHub. An installation for all users can only update itself while the app runs as administrator.</value></data>
+  <data name="Settings.About.Update.Unavailable" xml:space="preserve"><value>This copy of the app cannot update itself. Update it the way you installed it, for example with winget, Scoop or Chocolatey, or download the latest version from GitHub.</value></data>
   <data name="Settings.About.Repository.Title" xml:space="preserve"><value>Source Code on GitHub</value></data>
   <data name="Settings.About.Repository.Desc" xml:space="preserve"><value>FluentTaskScheduler is open source. See how it is made and get new releases.</value></data>
   <data name="Settings.About.Issue.Title" xml:space="preserve"><value>Report a Problem</value></data>

@@ -26,31 +26,27 @@ public static class Program
 
         // Before anything else, and in this very method (Velopack's packaging tool checks for that): the
         // updater's install, update and uninstall steps arrive as command line arguments and end
-        // the process when they apply. In a per-machine install the app folder is read-only for a
-        // standard user; the updater would fail on its packages folder and could do nothing anyway.
+        // the process when they apply.
         Exception? updaterFailure = null;
-        if (CanWriteToAppFolder())
+        try
         {
-            try
-            {
-                VelopackApp.Build()
-                    // Velopack would install a downloaded update at the next start, whatever that start
-                    // is for: a command a script is waiting for, or a second start that should only bring
-                    // the window back. An update the user put off is offered again instead.
-                    .SetAutoApplyOnStartup(false)
-                    .OnAfterInstallFastCallback(_ => OnInstalled())
-                    .OnBeforeUninstallFastCallback(_ => OnUninstalling())
-                    .Run();
-            }
-            catch (Exception ex)
-            {
-                // The app is fully usable without the updater. It logs why once it has its logger.
-                updaterFailure = ex;
-            }
+            VelopackApp.Build()
+                // Velopack would install a downloaded update at the next start, whatever that start
+                // is for: a command a script is waiting for, or a second start that should only bring
+                // the window back. An update the user put off is offered again instead.
+                .SetAutoApplyOnStartup(false)
+                .OnAfterInstallFastCallback(_ => OnInstalled())
+                .OnBeforeUninstallFastCallback(_ => OnUninstalling())
+                .Run();
+        }
+        catch (Exception ex)
+        {
+            // The app is fully usable without the updater. It logs why once it has its logger.
+            updaterFailure = ex;
         }
 
-        // Velopack has answered the installer's starts and ended the process. Where it was left out
-        // or failed, they are answered here: such a start has seconds and must never open the window.
+        // Velopack has answered the installer's starts and ended the process. If it failed, they
+        // are answered here: such a start has seconds and must never open the window.
         switch (InstallerSteps.Of(args))
         {
             case InstallerStep.None:
@@ -151,21 +147,6 @@ public static class Program
         int exitCode = new CommandLine(store, runner, new TaskHistory(new WindowsEventLog()), Console.Out).Run(args);
         Console.Out.Flush();
         return exitCode;
-    }
-
-    private static bool CanWriteToAppFolder()
-    {
-        string probe = Path.Combine(AppContext.BaseDirectory, ".write-test");
-        try
-        {
-            File.WriteAllText(probe, "");
-            File.Delete(probe);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     private const int ParentProcess = -1;
