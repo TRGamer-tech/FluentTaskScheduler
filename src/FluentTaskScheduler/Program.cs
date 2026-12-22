@@ -6,6 +6,7 @@ using FluentTaskScheduler.Notifications;
 using FluentTaskScheduler.Scheduling;
 using FluentTaskScheduler.Settings;
 using FluentTaskScheduler.Snoozing;
+using FluentTaskScheduler.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Velopack;
@@ -85,7 +86,8 @@ public static class Program
         App? app = null;
         Application.Start(_ =>
         {
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            SynchronizationContext.SetSynchronizationContext(
+                new UiThreadContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread())));
             app = new App(instance, updaterFailure, movedFiles);
         });
 

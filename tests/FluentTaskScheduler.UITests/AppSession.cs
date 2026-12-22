@@ -108,9 +108,7 @@ public sealed class AppSession : IDisposable
         // crashed and is still being written to a dump, would answer this start instead.
         EndRunningCopies();
 
-        string data = Path.Combine(Path.GetTempPath(), "FtsUiTests_" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(data);
-        File.WriteAllText(Path.Combine(data, "settings.json"), settingsJson ?? FirstRunDone());
+        string data = NewDataFolder(settingsJson ?? FirstRunDone());
 
         var app = Application.Launch(StartInfo(data));
         var automation = new UIA3Automation();
@@ -126,6 +124,43 @@ public sealed class AppSession : IDisposable
             End(app, automation, data, artifacts);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Starts the app and asks it to end as soon as it can be asked, which is in the middle of its
+    /// start: its window is not there yet, and its services have just begun their work.
+    /// </summary>
+    /// <returns>The app's exit code: 0, unless it crashed.</returns>
+    public static int EndDuringItsStart()
+    {
+        EndRunningCopies();
+        string data = NewDataFolder(FirstRunDone());
+        try
+        {
+            using var app = Process.Start(StartInfo(data))!;
+            var patience = TimeSpan.FromSeconds(30);
+            if (!Retry.WhileFalse(RequestEnd, patience, TimeSpan.FromMilliseconds(10)).Success || !app.WaitForExit(patience))
+                throw new InvalidOperationException("The app did not end when it was asked to during its start.");
+            return app.ExitCode;
+        }
+        finally
+        {
+            EndRunningCopies();
+            Remove(data);
+        }
+    }
+
+    private static string NewDataFolder(string settingsJson)
+    {
+        string data = Path.Combine(Path.GetTempPath(), "FtsUiTests_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(data, "settings.json"), settingsJson);
+        return data;
+    }
+
+    private static void Remove(string dataDir)
+    {
+        try { Directory.Delete(dataDir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>
@@ -687,7 +722,7 @@ public sealed class AppSession : IDisposable
         app.Dispose();
         automation.Dispose();
         EndRunningCopies();
-        try { Directory.Delete(dataDir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        Remove(dataDir);
     }
 
     /// <summary>
@@ -697,14 +732,18 @@ public sealed class AppSession : IDisposable
     /// Windows 10 lines such icons up in front of the one the next test looks for.
     /// </summary>
     /// <returns>False if the app is still running.</returns>
-    private static bool AskToEnd(Application app)
+    private static bool AskToEnd(Application app) =>
+        RequestEnd() && Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Success;
+
+    /// <returns>False if there is no app that could be asked.</returns>
+    private static bool RequestEnd()
     {
         // The name the app gives the request, in SingleInstance: one per Windows account.
         string request = $"FluentTaskScheduler_{WindowsIdentity.GetCurrent().User!.Value}_Exit";
         if (!EventWaitHandle.TryOpenExisting(request, out EventWaitHandle? exit)) return false;
 
         using (exit) exit.Set();
-        return Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Success;
+        return true;
     }
 
     private static void KeepAppFiles(string dataDir, string artifactsDir)

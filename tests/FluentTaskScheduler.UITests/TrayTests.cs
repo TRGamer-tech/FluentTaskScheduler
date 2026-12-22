@@ -47,6 +47,18 @@ public class TrayTests
         Assert.True(AppSession.Eventually(() => app.HasExited), "The app kept running, and its files stayed in use.");
     }
 
+    /// <summary>
+    /// The icon counts the running tasks as soon as it is there, on another thread. It has the
+    /// number ready when the UI thread is gone already, and that used to crash the app.
+    /// </summary>
+    [Fact]
+    public void AskedToEndDuringItsStart_TheAppEndsWithoutACrash()
+    {
+        int[] exitCodes = [.. Enumerable.Range(0, 5).Select(_ => AppSession.EndDuringItsStart())];
+
+        Assert.Equal([0, 0, 0, 0, 0], exitCodes);
+    }
+
     [Fact]
     public void MinimizingHidesTheWindowToo_WhenThatIsSwitchedOn()
     {
