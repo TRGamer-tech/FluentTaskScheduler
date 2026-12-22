@@ -54,8 +54,9 @@ that the app's updater reads.
   the `current` folder next to it. Keep the whole folder.
 
 Both look for a new release each time the app starts, download it and ask whether to restart to
-install it. Settings, About has a button for the same check. An installation for all users can only
-update itself while the app runs as administrator.
+install it. Settings, About has a button for the same check. If the app is installed for all users,
+Windows asks for administrator rights before the update is installed. Versions up to 2.0.0 cannot
+ask: installed for all users, they only find updates while the app runs as administrator.
 
 ### winget
 ```
@@ -361,11 +362,11 @@ change such a script in the editor, the app changes that copy too, and it delete
 the script. That old folder is still removed by an uninstall, so create such a task anew from the
 library to make it independent of it.
 
-**Update from 1.9 to 2.0 from inside the app.** Running the Setup MSI of 2.0 over an older version,
-which is also what `winget upgrade` and Chocolatey do, lets the old version uninstall itself first,
-and for most installations that deletes the old folder with your settings and scripts before
-version 2.0 gets to move them. If you update that way, export your settings and copy the `Scripts`
-folder first. From 2.0 on, every way of updating keeps your files.
+**Do not run the Setup MSI of 2.0.0 over an older version.** The old version uninstalls itself in
+the middle of that, and for most installations it takes your settings and scripts with it. Some
+files that the app needs can go missing as well, and then it does not start. The MSI of 2.0.1 and
+later prevents both, and run over an installation that broke this way it repairs the app. Updating
+from inside the app has always kept your files.
 
 Logging is on by default and can be switched off in the settings. What the app does goes to
 `App_Log.txt`. Its errors go to `Error_Log.txt` while the setting Separate log files is on (the
