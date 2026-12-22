@@ -1,4 +1,8 @@
-# FluentTaskScheduler
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Assets/Logo-dark.png">
+  <img src="Assets/Logo.png" alt="FluentTaskScheduler logo" width="560">
+</picture>
 
 FluentTaskScheduler is a Windows app for the tasks of the Windows Task Scheduler. It shows what is
 scheduled and when each task ran last, and, while Windows records task history, how its runs went.
@@ -7,11 +11,6 @@ comes with Windows. Built with WinUI 3 and .NET 10.
 
 Every task in the app is an ordinary Windows task. It runs on its schedule whether or not the app is
 open.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="Assets/Logo-dark.png">
-  <img src="Assets/Logo.png" alt="FluentTaskScheduler logo" width="560">
-</picture>
 
 > [!IMPORTANT]
 > **AI Development Disclaimer**: This application was developed primarily with the assistance of Artificial Intelligence. Users should be aware that AI-generated code may contain unforeseen bugs, logic errors, or security vulnerabilities. Please test all tasks in a safe environment before deployment. The developer assumes no responsibility for any system instability or data loss resulting from the use of this software.
