@@ -40,6 +40,9 @@
   user signs out. Before, an installer could not close it in the notification area and wanted
   Windows restarted.
 - The Setup preselects "just for you" if the app is installed for one user.
+- winget recognizes an installed app, also one that was installed with the Setup, and upgrades it for
+  whom it is installed: for one user or for all. Chocolatey does the latter as well. Before, both
+  put a second copy next to an installation for all users.
 
 ### Fixes
 - The app could crash while it was closing, when a timer or a finished task still reported to its

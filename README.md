@@ -62,6 +62,8 @@ ask: installed for all users, they only find updates while the app runs as admin
 ```
 winget install -e --id TRGamer-tech.FluentTaskScheduler
 ```
+This installs the app for you alone. Version 2.0.1 and later can also be installed for all users: add
+`--scope machine`.
 
 ### Scoop
 ```

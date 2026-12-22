@@ -151,7 +151,10 @@ The three files follow the [winget multi-file manifest schema 1.12](https://gith
 | `TRGamer-tech.FluentTaskScheduler.locale.en-US.yaml` | Localised metadata |
 | `TRGamer-tech.FluentTaskScheduler.installer.yaml` | Installer URLs, hashes and product codes |
 
-The installer manifest names each MSI twice, once per scope. Told nothing, the MSI installs for the current user, and an app that is installed for all users would get a second copy next to it. So keep both entries. The Chocolatey script looks for itself which of the two is installed.
+Two things in the installer manifest look superfluous and are not:
+
+- **Each MSI is in it twice, once per scope.** Told nothing, the MSI installs for the current user, and an app that is installed for all users would get a second copy next to it. winget upgrades with the entry of the scope it finds. (The Chocolatey script looks for itself whom the app is installed for.)
+- **`AppsAndFeaturesEntries` names the entry under which Windows lists the app.** winget recognizes an installed app by it. The product codes alone do not help, because the entry they belong to is hidden: up to 1.9.0 the manifest had nothing else, and `winget upgrade` did not find an app that had been installed with the Setup.
 
 **Submission steps:**
 
