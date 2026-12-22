@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FluentTaskScheduler.SetupHelper;
 using FluentTaskScheduler.Tests.Support;
 
@@ -135,6 +136,34 @@ public sealed class SetupUserFilesTests : IDisposable
         Directory.Delete(inTheWay);
         UserFiles.PutBack(SafePlace, Folder);
         Assert.Equal(["Scripts/tidy.ps1: mine", "Scripts/zip.ps1: mine", "settings.json: mine"], Content(Folder));
+        Assert.False(Directory.Exists(SafePlace));
+    }
+
+    [SkippableFact]
+    public void AnEmptiedFolderThatAnotherProgramIsIn_DoesNotStopTheSetup()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "only Windows keeps a folder that a program is in from being deleted");
+        Write(SafePlace, "settings.json", "mine");
+
+        using var program = Process.Start(new ProcessStartInfo("ping.exe", "-n 60 127.0.0.1")
+        {
+            WorkingDirectory = SafePlace,
+            RedirectStandardOutput = true
+        })!;
+        try
+        {
+            program.StandardOutput.ReadLine();   // It is up and running, and in that folder.
+            UserFiles.PutBack(SafePlace, Folder);
+            Assert.True(Directory.Exists(SafePlace));
+        }
+        finally
+        {
+            program.Kill();
+            program.WaitForExit();
+        }
+
+        Assert.Equal(["settings.json: mine"], Content(Folder));
+        UserFiles.PutBack(SafePlace, Folder);
         Assert.False(Directory.Exists(SafePlace));
     }
 

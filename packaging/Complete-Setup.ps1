@@ -128,12 +128,13 @@ Invoke-Sql 'INSERT INTO `Binary` (`Name`, `Data`) VALUES (?, ?)' @($helperName, 
 Add-Action 'EndRunningApp' ($runProgram + $carryOnAnyway) $helperName 'end FluentTaskScheduler'
 Add-Action 'KeepUserFiles' $runProgram $helperName "keep $folder $safePlace"
 # The older version is gone by then, so ending the installation would take the app from the user as
-# well. A file that could not be brought back stays in the safe place until the next Setup.
+# well. A file that could not be brought back stays in the safe place.
 Add-Action 'PutUserFilesBack' ($runProgram + $carryOnAnyway) $helperName "put-back $safePlace $folder"
 Invoke-Sql "UPDATE ``InstallExecuteSequence`` SET ``Sequence`` = $($validate + 2) WHERE ``Action`` = 'RemoveExistingProducts'"
 Add-ToSequence 'InstallExecuteSequence' 'EndRunningApp' $olderVersionFound ($validate - 1)
 Add-ToSequence 'InstallExecuteSequence' 'KeepUserFiles' $olderVersionFound ($validate + 1)
-Add-ToSequence 'InstallExecuteSequence' 'PutUserFilesBack' $olderVersionFound ($validate + 3)
+# Not only after a removal: whenever a Setup runs, it brings back what an earlier one had to leave.
+Add-ToSequence 'InstallExecuteSequence' 'PutUserFilesBack' 'NOT REMOVE' ($validate + 3)
 
 # Before the dialogs open, Windows Installer looks for older versions of this user alone.
 $setProperty = 51        # msidbCustomActionTypeTextData + msidbCustomActionTypeProperty

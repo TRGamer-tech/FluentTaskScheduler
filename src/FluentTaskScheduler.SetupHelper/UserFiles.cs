@@ -76,7 +76,16 @@ internal static class UserFiles
                 failures.Add(ex);
             }
         }
-        if (!from.EnumerateFileSystemInfos().Any()) from.Delete();
+
+        try
+        {
+            from.Delete();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // What could not come back is still in there, or another program has the folder open. The
+            // next Setup finds it again, and an empty folder is in nobody's way.
+        }
     }
 
     private static void MoveFile(string source, string target)
@@ -88,7 +97,17 @@ internal static class UserFiles
         catch (IOException)
         {
             // A program that reads a file can keep it from being moved, but not from being copied.
-            File.Copy(source, target);
+            // Under another name first, because whatever has the real name counts as brought back.
+            string unfinished = $"{target}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                File.Copy(source, unfinished);
+                File.Move(unfinished, target);
+            }
+            finally
+            {
+                File.Delete(unfinished);
+            }
         }
     }
 

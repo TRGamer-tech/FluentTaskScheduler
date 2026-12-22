@@ -363,7 +363,9 @@ it opens a window or answers a command. The saved scripts are copied and stay in
 folder as well: a task you created from a script before 2.0 runs the script from there. When you
 change such a script in the editor, the app changes that copy too, and it deletes the copy with
 the script. That old folder is still removed by an uninstall, so create such a task anew from the
-library to make it independent of it.
+library to make it independent of it. The Setup MSI uninstalls the version it replaces as well, but
+keeps your files from that folder in `%LOCALAPPDATA%\TRGamer-tech\KeptBySetup` in the meantime and
+puts them back. If it was interrupted in between, run it again.
 
 2.0.0 was released more than once. The Setup MSI of the earlier builds, run over 1.9.0, could delete
 your settings and scripts and leave out files that the app needs to start. If the app has not started

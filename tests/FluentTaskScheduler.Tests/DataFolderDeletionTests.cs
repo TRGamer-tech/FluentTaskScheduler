@@ -86,6 +86,17 @@ public sealed class DataFolderDeletionTests : IDisposable
     }
 
     [Fact]
+    public void WhatAnInterruptedSetupKept_GoesAsWell_ButNotWhatIsNotTheApps()
+    {
+        Write(Paths.DataFolder, ["settings.json"]);
+        Write(Path.Combine(PublisherFolder, "KeptBySetup"), [.. AppFilesOfEveryKind, "notes.txt"]);
+
+        DataFolderDeletion.Run(Paths);
+
+        Assert.Equal(["KeptBySetup/notes.txt"], FilesIn(PublisherFolder));
+    }
+
+    [Fact]
     public void ADataFolderThatSomebodyChose_LosesTheAppsFilesOnly_AndNothingAroundItIsTouched()
     {
         string chosen = _temp.File("Chosen");

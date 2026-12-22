@@ -202,6 +202,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $msi = (Resolve-Path Dist/Setup-x64.msi).Path
 
+          # An installer that was interrupted while it replaced a version leaves the user's files
+          # where it kept them meanwhile. The next one has to bring them back.
+          $kept = Join-Path $env:LOCALAPPDATA 'TRGamer-tech\KeptBySetup'
+          New-Item -ItemType Directory -Force "$kept\Scripts" | Out-Null
+          Set-Content "$kept\settings.json" '{ "ReminderLeadMinutes": 17 }'
+          Set-Content "$kept\Scripts\Kept.ps1" "Write-Output 'Kept'"
+
           $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v install.log" -Wait -PassThru
           if ($install.ExitCode -ne 0) {
             Get-Content install.log -Tail 80
@@ -233,13 +240,12 @@ jobs:
           if (-not $answer.StartsWith('[')) { throw "The installed app answered --list with something that is no list of tasks: '$answer'" }
           "The installed app lists $(@($answer | ConvertFrom-Json).Count) tasks."
 
-          # A start that only answers a command has no reason to save settings. The next steps
-          # need a settings file, so one is put where the app keeps it.
-          $settings = Join-Path $env:FTS_DATA 'settings.json'
-          if (-not (Test-Path $settings)) {
-            New-Item -ItemType Directory -Force $env:FTS_DATA | Out-Null
-            Set-Content $settings '{ "ReminderLeadMinutes": 17 }'
+          # The installer brought the files back to where versions before 2.0 have them, and this
+          # start of the app took them on to the data folder.
+          foreach ($file in 'settings.json', 'Scripts\Kept.ps1') {
+            if (-not (Test-Path (Join-Path $env:FTS_DATA $file))) { throw "$file did not come back from where an interrupted installer had left it." }
           }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'TRGamer-tech\KeptBySetup')) { throw 'The installer left files behind in KeptBySetup.' }
 
       # What the switch "Start with Windows" in the app's settings writes: the program of this
       # copy, in quotation marks, under the app's name.
