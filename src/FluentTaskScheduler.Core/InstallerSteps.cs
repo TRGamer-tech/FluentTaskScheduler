@@ -9,10 +9,13 @@ public enum InstallerStep
     /// <summary>The app has just been installed.</summary>
     Installed,
 
+    /// <summary>The app has just been updated to this version.</summary>
+    Updated,
+
     /// <summary>The app is about to be uninstalled.</summary>
     Uninstalling,
 
-    /// <summary>Any other step, such as an update: it asks nothing of the app.</summary>
+    /// <summary>Any other step, such as the end of a version that is being replaced: it asks nothing of the app.</summary>
     Other
 }
 
@@ -35,6 +38,7 @@ public static class InstallerSteps
         return args[0][Prefix.Length..].ToLowerInvariant() switch
         {
             "install" => InstallerStep.Installed,
+            "updated" => InstallerStep.Updated,
             "uninstall" => InstallerStep.Uninstalling,
             _ => InstallerStep.Other
         };

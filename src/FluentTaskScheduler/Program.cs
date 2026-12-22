@@ -6,9 +6,11 @@ using FluentTaskScheduler.Notifications;
 using FluentTaskScheduler.Scheduling;
 using FluentTaskScheduler.Settings;
 using FluentTaskScheduler.Snoozing;
+using FluentTaskScheduler.Updates;
 using FluentTaskScheduler.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.Win32;
 using Velopack;
 
 namespace FluentTaskScheduler;
@@ -37,6 +39,7 @@ public static class Program
                 // the window back. An update the user put off is offered again instead.
                 .SetAutoApplyOnStartup(false)
                 .OnAfterInstallFastCallback(_ => OnInstalled())
+                .OnAfterUpdateFastCallback(_ => OnUpdated())
                 .OnBeforeUninstallFastCallback(_ => OnUninstalling())
                 .Run();
         }
@@ -54,6 +57,9 @@ public static class Program
                 break;
             case InstallerStep.Installed:
                 OnInstalled();
+                return 0;
+            case InstallerStep.Updated:
+                OnUpdated();
                 return 0;
             case InstallerStep.Uninstalling:
                 OnUninstalling();
@@ -108,6 +114,13 @@ public static class Program
     // The app's start with Windows comes back if it was only taken away by the uninstall that a
     // newer Setup MSI runs before it installs itself.
     private static void OnInstalled() => new StartWithWindowsNote(new RunKeyStartup(), new AppPaths()).PutEntryBack();
+
+    // The app is in the folder "current" of the folder it was installed to. An installation for all
+    // users was updated with administrator rights, and this start has them as well.
+    private static void OnUpdated() => InstalledAppEntry.SetVersion(
+        Registry.LocalMachine,
+        installFolder: Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!,
+        new AppInfo(typeof(Program).Assembly.GetName().Version!).VersionText);
 
     // The app's files in the data folder stay: they are the user's, and this is also what runs
     // when a newer Setup MSI replaces this version.

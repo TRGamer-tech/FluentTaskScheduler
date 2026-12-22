@@ -5,7 +5,7 @@ public class InstallerStepsTests
     [Theory]
     [InlineData(InstallerStep.Installed, "--veloapp-install", "2.0.0")]
     [InlineData(InstallerStep.Uninstalling, "--veloapp-uninstall", "2.0.0")]
-    [InlineData(InstallerStep.Other, "--veloapp-updated", "2.0.1")]
+    [InlineData(InstallerStep.Updated, "--veloapp-updated", "2.0.1")]
     [InlineData(InstallerStep.Other, "--veloapp-obsolete", "2.0.0")]
     [InlineData(InstallerStep.Other, "--veloapp-version")]
     [InlineData(InstallerStep.Uninstalling, "--VeloApp-Uninstall", "2.0.0")]
