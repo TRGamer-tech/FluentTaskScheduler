@@ -170,7 +170,7 @@ public sealed class DataFolderMove
     {
         try
         {
-            File.Delete(file);
+            AppFiles.Delete(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

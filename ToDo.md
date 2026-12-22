@@ -21,7 +21,8 @@
    10 seconds, and the icon is drawn at the size the notification area shows it, with a 9 px digit at
    16 px, for the display the taskbar is on.) There is still no taskbar-button badge, only the tray icon.
 5. ~~Translate the v1.9.0 additions (Snooze, Pipelines, Dashboard analytics, Library/Templates, onboarding slides) into `de-DE`, `ja-JP`, `zh-CN`.~~ (Done: all 217 v1.9.0 keys translated into all three locales; every `.resw` now has identical key counts.)
-6. Submit the Scoop / Chocolatey / WinGet manifests of v2.0.0 once its GitHub Release is published. They are in `packaging/`, written by the release workflow for the files of the draft; CONTRIBUTING.md says where each one goes.
+6. ~~Submit the Scoop / Chocolatey / WinGet manifests of v2.0.0 once its GitHub Release is published. They are in `packaging/`, written by the release workflow for the files of the draft; CONTRIBUTING.md says where each one goes.~~ (Done: submitted on 2026-12-22.) The three status lines in the release notes still have to be
+   updated as each package goes live.
 7. ~~**Fix the in-app auto-updater's arch collision before ever uploading `releases.win.json`/`.nupkg` to a GitHub Release.**~~ (Done: Fixed in V1.9.0. Added -c win-x64/win-arm64 at pack time, and pass ExplicitChannel to UpdateOptions).
 
 # Changelog:
@@ -33,6 +34,11 @@
   start of the app deletes it, and so does Delete App Data.
 - The README names the folder `KeptBySetup` where it explains how to delete the app's files by hand,
   and says why a Setup that was interrupted should be run again before the app is started.
+- The README no longer claims that PowerShell waits for the app's answer when it only goes into a
+  variable. It has to be passed on with a pipe, as the examples do.
+- CONTRIBUTING says how 2.0.0 was submitted to winget, Scoop and Chocolatey, what to do when winget's
+  tool cannot synchronize the fork, and how Scoop gets the right hashes after a release was replaced
+  under the same number.
 
 ## [V2.0.0] - 2026-12-22
 

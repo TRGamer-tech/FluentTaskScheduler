@@ -210,6 +210,7 @@ public sealed class DataFolderMoveTests : IDisposable
     {
         Write(Old, ["settings.json.tmp", "snooze.json.tmp", "script-run-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.ps1", "script-run-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.ps1.tmp", UserFiles.UnfinishedCopy], "half written");
         Write(Old, "settings.json", "old");
+        File.SetAttributes(Path.Combine(Old, UserFiles.UnfinishedCopy), FileAttributes.ReadOnly);   // As the original it is a copy of.
 
         DataFolderMoveReport report = DataFolderMove.Run(Old, New);
 
