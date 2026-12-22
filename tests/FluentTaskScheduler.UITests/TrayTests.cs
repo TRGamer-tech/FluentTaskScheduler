@@ -34,6 +34,19 @@ public class TrayTests
         Assert.True(AppSession.Eventually(() => app.HasExited), "The app kept running with neither a window nor an icon.");
     }
 
+    /// <summary>A silent upgrade, such as winget's, comes while the app is in the notification area.</summary>
+    [Fact]
+    public void AnInstallerThatIsToReplaceTheApp_CanCloseItWhileItsWindowIsHidden()
+    {
+        using var app = AppSession.Launch("tray-installer");
+        app.Window.Close();
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
+
+        RestartManager.CloseProgramsThatUse(AppSession.ExePath);
+
+        Assert.True(AppSession.Eventually(() => app.HasExited), "The app kept running, and its files stayed in use.");
+    }
+
     [Fact]
     public void MinimizingHidesTheWindowToo_WhenThatIsSwitchedOn()
     {

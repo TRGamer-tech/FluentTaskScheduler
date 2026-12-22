@@ -70,6 +70,12 @@ internal sealed class TrayIcon : IDisposable
     /// <summary>The user asked for the icon's menu. Answer with <see cref="ShowMenu"/>.</summary>
     public event Action? MenuRequested;
 
+    /// <summary>
+    /// Windows wants the program to end: an installer is about to replace its files, or the user
+    /// signs out. With the icon there, closing the app's windows only hides them.
+    /// </summary>
+    public event Action? EndRequested;
+
     /// <summary>The DPI of the display whose taskbar has the notification area, which the icon is to be drawn for.</summary>
     public uint Dpi { get; private set; } = NotificationAreaDpi();
 
@@ -224,6 +230,9 @@ internal sealed class TrayIcon : IDisposable
                 return 0;
             }
 
+            // Without the wParam it says that the session goes on after all.
+            if (message == WM_ENDSESSION && wParam != 0) EndRequested?.Invoke();
+
             // Which of these reaches a window that is never shown when the display scaling
             // changes is up to Windows: WM_DPICHANGED is meant for windows on a display,
             // WM_SETTINGCHANGE comes when the taskbar takes another size with the scaling or
@@ -278,7 +287,7 @@ internal sealed class TrayIcon : IDisposable
     private const int NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2;
     private const int NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;
     private const uint WM_CONTEXTMENU = 0x007B, WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205;
-    private const uint WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0;
+    private const uint WM_ENDSESSION = 0x0016, WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0;
     private const uint MF_STRING = 0x0000, MF_GRAYED = 0x0001, MF_POPUP = 0x0010, MF_SEPARATOR = 0x0800;
     private const uint TPM_RIGHTBUTTON = 0x0002, TPM_NONOTIFY = 0x0080, TPM_RETURNCMD = 0x0100;
     private const uint MSGFLT_ALLOW = 1;
