@@ -26,8 +26,33 @@
 
 # Changelog:
 
-## [V2.0.0] - 2026-12-21
+## [V2.0.0] - 2026-12-22
 
+This is the build that replaced the one of 2026-12-21 under the same number. What the build before
+does not have is listed first.
+
+### New in this build
+- The Setup MSI can take the place of an older version, and of a build with the same number. Over
+  1.9.0 the one of the build before left out two files, without which the app did not start, and the
+  old version's uninstall deleted the settings and scripts. Now every file is installed, the user's
+  files are carried over the uninstall, and an installation that broke this way is repaired.
+- An installation for all users looks for updates without administrator rights too. The prompt says
+  that Windows will ask for them, and Windows asks once the user agrees to the restart.
+- After such an update Windows lists the new version as installed, in its Settings and for winget.
+- The Setup asks a running app to end, and the app ends when an installer needs its files or the
+  user signs out. Before, an installer could not close it in the notification area and wanted
+  Windows restarted.
+- The Setup preselects "just for you" if the app is installed for one user.
+- winget recognizes an installed app, also one that was installed with the Setup, and upgrades it for
+  whom it is installed: for one user or for all. Chocolatey does the latter as well. Before, both
+  put a second copy next to an installation for all users.
+- The app could crash while it was closing, when a timer or a finished task still reported to its
+  window.
+- The release workflow completes the MSI after packing it, and installs it over 1.9.0 and over the
+  latest release before it makes a draft: for all users and for one, on x64 and ARM64, with the
+  older version running. The update of an installed 1.9.0 is gone through for all users as well.
+
+### The whole version
 The app was rebuilt on a Core library that holds all logic and is tested on its own, with the
 window, pages and dialogs only binding to it. Two reviews went over every part of it, and every fix
 has a test; the UI tests drive the published app on Windows x64 and ARM64 in CI. It now runs on

@@ -93,6 +93,7 @@
   <data name="Dialog.UpdateAvailable.Title" xml:space="preserve"><value>Update verfügbar</value></data>
   <data name="Dialog.UpdateAvailable.ContentFormat" xml:space="preserve"><value>Version {0} wurde heruntergeladen und kann installiert werden.
 Jetzt neu starten, um das Update zu installieren?</value></data>
+  <data name="Dialog.UpdateAvailable.NeedsAdministrator" xml:space="preserve"><value>Die App ist für alle Benutzer installiert, deshalb fragt Windows nach Administratorrechten.</value></data>
   <data name="Dialog.UpdateAvailable.RestartNow" xml:space="preserve"><value>Jetzt neu starten</value></data>
   <data name="Main.Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
   <data name="Main.Nav.NewTask" xml:space="preserve"><value>Neue Aufgabe</value></data>
@@ -748,7 +749,7 @@ Jetzt neu starten, um das Update zu installieren?</value></data>
   <data name="Settings.About.ReleaseNotes.Desc" xml:space="preserve"><value>Ansehen, was sich in dieser Version geändert hat.</value></data>
   <data name="Settings.About.Update.Checking" xml:space="preserve"><value>Suche nach Updates...</value></data>
   <data name="Settings.About.Update.ReadyFormat" xml:space="preserve"><value>Version {0} wurde heruntergeladen. Installiert wird sie, wenn du dem Neustart der App zustimmst; schiebst du ihn auf, fragt die App beim nächsten Start erneut.</value></data>
-  <data name="Settings.About.Update.Unavailable" xml:space="preserve"><value>Diese Kopie der App kann sich nicht selbst aktualisieren. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit winget, Scoop oder Chocolatey, oder lade die neueste Version von GitHub herunter. Eine Installation für alle Benutzer kann sich nur aktualisieren, während die App als Administrator läuft.</value></data>
+  <data name="Settings.About.Update.Unavailable" xml:space="preserve"><value>Diese Kopie der App kann sich nicht selbst aktualisieren. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit winget, Scoop oder Chocolatey, oder lade die neueste Version von GitHub herunter.</value></data>
   <data name="Settings.About.Repository.Title" xml:space="preserve"><value>Quellcode auf GitHub</value></data>
   <data name="Settings.About.Repository.Desc" xml:space="preserve"><value>FluentTaskScheduler ist Open Source. Sieh dir an, wie die App gemacht ist, und hol dir neue Versionen.</value></data>
   <data name="Settings.About.Issue.Title" xml:space="preserve"><value>Problem melden</value></data>

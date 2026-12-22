@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- A small program inside the Setup MSI, which runs it around the removal of an older version. It is made for
+         the .NET Framework because every Windows the app runs on has that: one file of a few kilobytes does for
+         x64 and ARM64. packaging/Complete-Setup.ps1 puts it into the MSI. -->
+    <PropertyGroup>
+        <!-- A windowed program that has no window: a console would flash up during the installation. -->
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net472</TargetFramework>
+        <LangVersion>latest</LangVersion>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- The MSI carries the exe alone, without a file next to it. -->
+        <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    </PropertyGroup>
+
+</Project>

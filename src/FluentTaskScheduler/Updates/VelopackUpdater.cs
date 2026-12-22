@@ -15,8 +15,7 @@ public sealed class VelopackUpdater : IUpdater
 
     public VelopackUpdater()
     {
-        // Program leaves Velopack alone when the app's folder cannot be written, as in an
-        // installation for all users that runs without administrator rights. Then nothing
+        // Program starts Velopack and carries on without it when that fails. Then nothing
         // describes the installation, and there is nothing to update it with.
         if (!VelopackLocator.IsCurrentSet) return;
 
@@ -27,6 +26,13 @@ public sealed class VelopackUpdater : IUpdater
 
     /// <summary>Also false for a copy the installer did not set up, such as a build run from its output folder.</summary>
     public bool CanUpdate => _manager is { IsInstalled: true };
+
+    // Velopack keeps its downloads in the app's folder, or in the user's profile when this process
+    // may not write there. In the latter case its updater asks for administrator rights by itself.
+    public bool NeedsAdministrator =>
+        VelopackLocator.IsCurrentSet
+        && VelopackLocator.Current is { RootAppDir: { } folder, PackagesDir: { } downloads }
+        && !downloads.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
 
     public async Task<string?> DownloadLatestAsync()
     {

@@ -34,6 +34,31 @@ public class TrayTests
         Assert.True(AppSession.Eventually(() => app.HasExited), "The app kept running with neither a window nor an icon.");
     }
 
+    /// <summary>A silent upgrade, such as winget's, comes while the app is in the notification area.</summary>
+    [Fact]
+    public void AnInstallerThatIsToReplaceTheApp_CanCloseItWhileItsWindowIsHidden()
+    {
+        using var app = AppSession.Launch("tray-installer");
+        app.Window.Close();
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
+
+        RestartManager.CloseProgramsThatUse(AppSession.ExePath);
+
+        Assert.True(AppSession.Eventually(() => app.HasExited), "The app kept running, and its files stayed in use.");
+    }
+
+    /// <summary>
+    /// The icon counts the running tasks as soon as it is there, on another thread. Now and then
+    /// it had the number ready when the UI thread was gone already, and that crashed the app.
+    /// </summary>
+    [Fact]
+    public void AskedToEndDuringItsStart_TheAppEndsWithoutACrash()
+    {
+        int[] exitCodes = [.. Enumerable.Range(0, 5).Select(_ => AppSession.EndDuringItsStart())];
+
+        Assert.Equal([0, 0, 0, 0, 0], exitCodes);
+    }
+
     [Fact]
     public void MinimizingHidesTheWindowToo_WhenThatIsSwitchedOn()
     {

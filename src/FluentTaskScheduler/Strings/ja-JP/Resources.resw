@@ -93,6 +93,7 @@
   <data name="Dialog.UpdateAvailable.Title" xml:space="preserve"><value>アップデートが利用可能です</value></data>
   <data name="Dialog.UpdateAvailable.ContentFormat" xml:space="preserve"><value>バージョン {0} がダウンロードされ、インストールの準備が整いました。
 今すぐ再起動してアップデートを適用しますか?</value></data>
+  <data name="Dialog.UpdateAvailable.NeedsAdministrator" xml:space="preserve"><value>アプリはすべてのユーザー向けにインストールされているため、Windows が管理者権限を求めます。</value></data>
   <data name="Dialog.UpdateAvailable.RestartNow" xml:space="preserve"><value>今すぐ再起動</value></data>
   <data name="Main.Nav.Dashboard" xml:space="preserve"><value>ダッシュボード</value></data>
   <data name="Main.Nav.NewTask" xml:space="preserve"><value>新規タスク</value></data>
@@ -748,7 +749,7 @@
   <data name="Settings.About.ReleaseNotes.Desc" xml:space="preserve"><value>このバージョンの変更点を表示します。</value></data>
   <data name="Settings.About.Update.Checking" xml:space="preserve"><value>アップデートを確認しています...</value></data>
   <data name="Settings.About.Update.ReadyFormat" xml:space="preserve"><value>バージョン {0} をダウンロードしました。アプリの再起動に同意するとインストールされます。後回しにした場合は、次回の起動時にもう一度確認します。</value></data>
-  <data name="Settings.About.Update.Unavailable" xml:space="preserve"><value>このアプリは自動的に更新できません。winget、Scoop、Chocolatey など、インストールしたときと同じ方法で更新するか、GitHub から最新バージョンをダウンロードしてください。すべてのユーザー向けにインストールした場合は、アプリを管理者として実行している間だけ更新できます。</value></data>
+  <data name="Settings.About.Update.Unavailable" xml:space="preserve"><value>このアプリは自動的に更新できません。winget、Scoop、Chocolatey など、インストールしたときと同じ方法で更新するか、GitHub から最新バージョンをダウンロードしてください。</value></data>
   <data name="Settings.About.Repository.Title" xml:space="preserve"><value>GitHub のソース コード</value></data>
   <data name="Settings.About.Repository.Desc" xml:space="preserve"><value>FluentTaskScheduler はオープン ソースです。ソース コードを確認したり、新しいリリースを入手したりできます。</value></data>
   <data name="Settings.About.Issue.Title" xml:space="preserve"><value>問題を報告</value></data>

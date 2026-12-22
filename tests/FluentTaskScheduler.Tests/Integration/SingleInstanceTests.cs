@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using FluentTaskScheduler.SetupHelper;
 using Microsoft.Win32.SafeHandles;
 
 namespace FluentTaskScheduler.Tests.Integration;
@@ -33,18 +34,7 @@ public class SingleInstanceTests
     {
         Skip.IfNot(OperatingSystem.IsWindows(), "Needs Windows.");
         using var asked = new ManualResetEventSlim();
-        using var ready = new ManualResetEventSlim();
-
-        // The first instance, on a thread of its own as in a process of its own: it ends when asked.
-        var first = new Thread(() =>
-        {
-            using var instance = new SingleInstance(_name, TimeSpan.Zero);
-            instance.OnExitRequested(asked.Set);
-            ready.Set();
-            asked.Wait(TimeSpan.FromSeconds(20));
-        });
-        first.Start();
-        Assert.True(ready.Wait(TimeSpan.FromSeconds(10)));
+        Thread first = StartInstanceThatEndsWhenAsked(asked);
 
         using var later = new SingleInstance(_name, TimeSpan.Zero);
         bool ended = later.AskFirstToExit(TimeSpan.FromSeconds(10));
@@ -53,6 +43,38 @@ public class SingleInstanceTests
         Assert.False(later.IsFirst);
         Assert.True(asked.IsSet, "The first instance was never asked to end.");
         Assert.True(ended, "The later instance did not learn that the first one ended.");
+    }
+
+    /// <summary>The Setup's helper has its own code for that question: it cannot use the app's library.</summary>
+    [SkippableFact]
+    public void TheSetupsHelper_CanAskARunningInstanceToEnd_AndLearnsThatItHas()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Needs Windows.");
+        using var asked = new ManualResetEventSlim();
+        Thread first = StartInstanceThatEndsWhenAsked(asked);
+
+        bool ended = RunningApp.End(_name, TimeSpan.FromSeconds(10));
+        first.Join();
+
+        Assert.True(asked.IsSet, "The running instance was never asked to end.");
+        Assert.True(ended, "The helper did not learn that the instance ended.");
+    }
+
+    [SkippableFact]
+    public void TheSetupsHelper_HasNothingToWaitFor_WhenTheAppIsNotRunning()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Needs Windows.");
+
+        Assert.True(RunningApp.End(_name, TimeSpan.Zero));
+    }
+
+    [SkippableFact]
+    public void TheSetupsHelper_GivesUpOnAnInstanceThatDoesNotEnd()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Needs Windows.");
+        using var first = new SingleInstance(_name, TimeSpan.Zero);
+
+        Assert.False(OnAnotherThread(() => RunningApp.End(_name, TimeSpan.FromMilliseconds(200))));
     }
 
     [SkippableFact]
@@ -130,6 +152,22 @@ public class SingleInstanceTests
 
         Assert.False(secondIsFirst);
         Assert.True(asked.Wait(TimeSpan.FromSeconds(10)), "The first instance was never asked to show itself.");
+    }
+
+    /// <summary>A first instance on a thread of its own, as in a process of its own.</summary>
+    private Thread StartInstanceThatEndsWhenAsked(ManualResetEventSlim asked)
+    {
+        using var ready = new ManualResetEventSlim();
+        var first = new Thread(() =>
+        {
+            using var instance = new SingleInstance(_name, TimeSpan.Zero);
+            instance.OnExitRequested(asked.Set);
+            ready.Set();
+            asked.Wait(TimeSpan.FromSeconds(20));
+        });
+        first.Start();
+        Assert.True(ready.Wait(TimeSpan.FromSeconds(10)));
+        return first;
     }
 
     // The mutex belongs to a thread, and a thread may take its own mutex again: a second instance

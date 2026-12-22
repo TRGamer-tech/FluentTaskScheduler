@@ -53,13 +53,17 @@ that the app's updater reads.
   the `current` folder next to it. Keep the whole folder.
 
 Both look for a new release each time the app starts, download it and ask whether to restart to
-install it. Settings, About has a button for the same check. An installation for all users can only
-update itself while the app runs as administrator.
+install it. Settings, About has a button for the same check. If the app is installed for all users,
+Windows asks for administrator rights before the update is installed. Versions before 2.0 and the
+earlier builds of 2.0.0 cannot ask: installed for all users, they only find updates while the app
+runs as administrator. Run the current Setup MSI once instead, and from then on the app can ask.
 
 ### winget
 ```
 winget install -e --id TRGamer-tech.FluentTaskScheduler
 ```
+This installs the app for you alone. Version 2.0 and later can also be installed for all users: add
+`--scope machine`.
 
 ### Scoop
 ```
@@ -358,13 +362,14 @@ it opens a window or answers a command. The saved scripts are copied and stay in
 folder as well: a task you created from a script before 2.0 runs the script from there. When you
 change such a script in the editor, the app changes that copy too, and it deletes the copy with
 the script. That old folder is still removed by an uninstall, so create such a task anew from the
-library to make it independent of it.
+library to make it independent of it. The Setup MSI uninstalls the version it replaces as well, but
+keeps your files from that folder in `%LOCALAPPDATA%\TRGamer-tech\KeptBySetup` in the meantime and
+puts them back. If it was interrupted in between, run it again.
 
-**Update from 1.9 to 2.0 from inside the app.** Running the Setup MSI of 2.0 over an older version,
-which is also what `winget upgrade` and Chocolatey do, lets the old version uninstall itself first,
-and for most installations that deletes the old folder with your settings and scripts before
-version 2.0 gets to move them. If you update that way, export your settings and copy the `Scripts`
-folder first. From 2.0 on, every way of updating keeps your files.
+2.0.0 was released more than once. The Setup MSI of the earlier builds, run over 1.9.0, could delete
+your settings and scripts and leave out files that the app needs to start. If the app has not started
+since, run the current Setup MSI once more: it puts the missing files back. It cannot bring back
+settings and scripts that were deleted.
 
 Logging is on by default and can be switched off in the settings. What the app does goes to
 `App_Log.txt`. Its errors go to `Error_Log.txt` while the setting Separate log files is on (the

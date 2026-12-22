@@ -9,11 +9,14 @@ namespace FluentTaskScheduler.Updates;
 /// </summary>
 public interface IUpdater
 {
-    /// <summary>
-    /// False when this copy cannot update itself: it was not set up by the installer, or its
-    /// folder cannot be written by the current user.
-    /// </summary>
+    /// <summary>False when this copy cannot update itself, because the installer did not set it up.</summary>
     bool CanUpdate { get; }
+
+    /// <summary>
+    /// True when Windows will ask for administrator rights before an update is installed: the app
+    /// is installed for all users, in a folder this process may not change.
+    /// </summary>
+    bool NeedsAdministrator { get; }
 
     /// <summary>Looks for a newer release and downloads it.</summary>
     /// <returns>The version that is now ready to be installed; null when the app is the newest.</returns>
@@ -91,9 +94,12 @@ public sealed class UpdateService(IUpdater updater, IAppLifetime lifetime)
             if (!_offered.Add(check)) return;
         }
 
+        string question = Loc.Format("Dialog.UpdateAvailable.ContentFormat", check.Version);
+        if (updater.NeedsAdministrator) question += "\n\n" + Loc.Get("Dialog.UpdateAvailable.NeedsAdministrator");
+
         bool restart = await prompts.ConfirmAsync(
             Loc.Get("Dialog.UpdateAvailable.Title"),
-            Loc.Format("Dialog.UpdateAvailable.ContentFormat", check.Version),
+            question,
             Loc.Get("Dialog.UpdateAvailable.RestartNow"),
             declineText: Loc.Get("Dialog.Common.Later"));
         if (!restart) return;

@@ -1,11 +1,11 @@
 name: Release
 
 # Builds both architectures, packs them with Velopack and checks the result on fresh machines:
-# the installer installs and uninstalls silently and leaves the user's files alone, and an
-# installed 1.9.0 gets to the new version the way its own updater does it. Only then are the
-# eight release files attached to a draft GitHub Release. Its notes end with the SHA-256 of the
-# four downloads, taken from the very files that are attached. The draft is reviewed and
-# published by hand.
+# the installer installs and uninstalls silently and leaves the user's files alone, it can take
+# the place of an older version, and an installed 1.9.0 gets to the new version the way its own
+# updater does it. Only then are the eight release files attached to a draft GitHub Release. Its
+# notes end with the SHA-256 of the four downloads, taken from the very files that are attached.
+# The draft is reviewed and published by hand.
 #
 # A pushed tag like V2.0.1 always ends in that draft. A manual run packs the version typed in,
 # runs the same checks and keeps the files as artifacts of the run, which makes it the way to
@@ -131,6 +131,16 @@ jobs:
           --msiTopBanner Assets/MSI-Logo.bmp
           --msiDialogBackground Assets/MSI-Banner.bmp
 
+      # As vpk packs it, the installer loses files of the app and of the user when it replaces an
+      # older version. The script says how that comes about and what it does against it.
+      - name: Complete the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build src/FluentTaskScheduler.SetupHelper -c Release -o helper
+          if ($LASTEXITCODE -ne 0) { throw 'The helper for the installer did not build.' }
+          ./packaging/Complete-Setup.ps1 -Setup Releases/FluentTaskScheduler-win-${{ matrix.arch }}.msi -Helper helper/FluentTaskScheduler.SetupHelper.exe
+
       # Package managers and the README link to these exact names, and release downloads are
       # case-sensitive. The update feed (releases.*.json) and the update package keep the names
       # Velopack gave them, because the app's updater looks for those.
@@ -192,6 +202,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $msi = (Resolve-Path Dist/Setup-x64.msi).Path
 
+          # An installer that was interrupted while it replaced a version leaves the user's files
+          # where it kept them meanwhile. The next one has to bring them back.
+          $kept = Join-Path $env:LOCALAPPDATA 'TRGamer-tech\KeptBySetup'
+          New-Item -ItemType Directory -Force "$kept\Scripts" | Out-Null
+          Set-Content "$kept\settings.json" '{ "ReminderLeadMinutes": 17 }'
+          Set-Content "$kept\Scripts\Kept.ps1" "Write-Output 'Kept'"
+
           $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v install.log" -Wait -PassThru
           if ($install.ExitCode -ne 0) {
             Get-Content install.log -Tail 80
@@ -223,13 +240,12 @@ jobs:
           if (-not $answer.StartsWith('[')) { throw "The installed app answered --list with something that is no list of tasks: '$answer'" }
           "The installed app lists $(@($answer | ConvertFrom-Json).Count) tasks."
 
-          # A start that only answers a command has no reason to save settings. The next steps
-          # need a settings file, so one is put where the app keeps it.
-          $settings = Join-Path $env:FTS_DATA 'settings.json'
-          if (-not (Test-Path $settings)) {
-            New-Item -ItemType Directory -Force $env:FTS_DATA | Out-Null
-            Set-Content $settings '{ "ReminderLeadMinutes": 17 }'
+          # The installer brought the files back to where versions before 2.0 have them, and this
+          # start of the app took them on to the data folder.
+          foreach ($file in 'settings.json', 'Scripts\Kept.ps1') {
+            if (-not (Test-Path (Join-Path $env:FTS_DATA $file))) { throw "$file did not come back from where an interrupted installer had left it." }
           }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'TRGamer-tech\KeptBySetup')) { throw 'The installer left files behind in KeptBySetup.' }
 
       # What the switch "Start with Windows" in the app's settings writes: the program of this
       # copy, in quotation marks, under the app's name.
@@ -298,6 +314,168 @@ jobs:
           if (Test-Path $data) { Remove-Item $data -Recurse -Force }
           if (Test-Path $env:RUN_KEY) { Remove-ItemProperty $env:RUN_KEY -Name FluentTaskScheduler -ErrorAction SilentlyContinue }
 
+  # Installs the new version over an older one, as somebody with a download does, and winget and
+  # Chocolatey for an upgrade. The older version uninstalls itself in the middle of that, and
+  # must take nothing with it: over 1.9.0, the installer of an earlier build of 2.0.0 left two
+  # files out and deleted the user's settings and scripts. An app that lacks a file can still
+  # answer a command and fail to open its window, so here the window is waited for.
+  verify-replacement:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+        # The last version that has the user's files where uninstalling deletes them, and the
+        # version that most people have. That one may have the same number as the new one: a trial
+        # run, or a release that is to be replaced.
+        older: [1.9.0, latest]
+        installed: [for all users, for one user]
+        include:
+          # What winget and Chocolatey made of 1.9.0: told nothing, it went to the root of a drive.
+          - { arch: x64, older: 1.9.0, installed: without a word }
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.package.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      OLDER: ${{ matrix.older }}
+      INSTALLED: ${{ matrix.installed }}
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8
+        with:
+          name: Dist-${{ matrix.arch }}
+          path: Dist
+
+      - name: Install the older version
+        id: older
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $older = $env:OLDER
+          if ($older -eq 'latest') {
+            $older = "$(gh release view --json tagName --jq .tagName)".Trim() -replace '^V', ''
+            if ($LASTEXITCODE -ne 0) { throw 'The latest release could not be looked up.' }
+            if ([version] $older -gt [version] $env:VERSION) {
+              "::notice::The latest release is $older, which $env:VERSION does not replace."
+              exit 0
+            }
+          }
+          $msi = Join-Path $env:RUNNER_TEMP "Setup-$older.msi"
+          Invoke-WebRequest "https://github.com/$env:GH_REPO/releases/download/V$older/Setup-$env:ARCH.msi" -OutFile $msi -MaximumRetryCount 3 -RetryIntervalSec 5
+
+          # Whom it is for is all a newer version has to be told. Without its dialogs 1.9.0 needs
+          # the folder as well, the one that its dialogs would set.
+          $scope = ''
+          $root = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
+          if ($env:INSTALLED -eq 'for all users') {
+            $scope = 'ALLUSERS=1 MSIINSTALLPERUSER=""'
+            $root = Join-Path $env:ProgramFiles 'FluentTaskScheduler'
+          }
+          $folder = if ($env:INSTALLED -ne 'without a word') { "INSTALLFOLDER=`"$root`"" }
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v older.log $scope $folder" -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            Get-Content older.log -Tail 80
+            throw "The installer of $older ended with exit code $($install.ExitCode)."
+          }
+          $folder = Select-String -Path older.log -Pattern 'Property\(S\): INSTALLFOLDER = (.+)$' |
+                    Select-Object -Last 1 | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
+          $exe = Join-Path $folder 'current\FluentTaskScheduler.exe'
+          "Installed: $exe, version $((Get-Item $exe).VersionInfo.FileVersion)"
+
+          # Where 1.9.0 has them. A newer version finds them there when it starts, takes them to
+          # its data folder and leaves the scripts in both places, because tasks run them.
+          $files = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
+          New-Item -ItemType Directory -Force "$files\Scripts" | Out-Null
+          Set-Content "$files\settings.json" '{ "ReminderLeadMinutes": 17, "HasCompletedOnboarding": true }'
+          Set-Content "$files\Scripts\Saved before.ps1" "Write-Output 'Saved before'"
+
+          # People have it running all day.
+          $app = Start-Process $exe -PassThru
+          $patience = [System.Diagnostics.Stopwatch]::StartNew()
+          while ($app.MainWindowHandle -eq [IntPtr]::Zero) {
+            if ($app.HasExited -or $patience.Elapsed.TotalSeconds -gt 60) { throw "The app of $older did not open its window." }
+            Start-Sleep 1
+            $app.Refresh()
+          }
+          "It runs, with the window '$($app.MainWindowTitle)'."
+
+          "FTS_SCOPE=$scope" >> $env:GITHUB_ENV
+          "FTS_ROOT=$root" >> $env:GITHUB_ENV
+          "installed=true" >> $env:GITHUB_OUTPUT
+
+      - name: Install the new version over it
+        if: steps.older.outputs.installed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = (Resolve-Path "Dist/Setup-$env:ARCH.msi").Path
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v new.log $env:FTS_SCOPE" -Wait -PassThru
+          if ($install.ExitCode -eq 3010) { throw 'The installer wants Windows restarted: something still used the files it replaced.' }
+          if ($install.ExitCode -ne 0) { throw "The installer ended with exit code $($install.ExitCode)." }
+
+      - name: Check the app and the user's files
+        if: steps.older.outputs.installed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # The portable zip has the same app, so it says which files there have to be, and with
+          # which content: the number of the older version may be the same.
+          Add-Type -Assembly System.IO.Compression.FileSystem
+          $portable = Join-Path $env:RUNNER_TEMP 'portable'
+          [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path "Dist/Portable-$env:ARCH.zip").Path, $portable)
+          $expected = @(Get-ChildItem "$portable\current" -Recurse -File)
+          $missing = @($expected | Where-Object {
+            $file = Join-Path $env:FTS_ROOT $_.FullName.Substring($portable.Length)
+            -not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash
+          })
+          if ($missing) { throw "$($missing.Count) of the app's $($expected.Count) files are not there, or are others: $($missing.Name -join ', ')" }
+
+          # The entry people see, and the hidden one of the MSI. A second one of those is an older
+          # version that is still installed as far as Windows knows.
+          $entries = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+                       Where-Object { $_.DisplayName -eq 'FluentTaskScheduler' })
+          $listed = @($entries | Where-Object { -not $_.SystemComponent })
+          if ($listed.Count -ne 1 -or $listed[0].DisplayVersion -ne $env:VERSION -or $entries.Count -ne 2) {
+            throw "Windows should know one installation, of version $env:VERSION, and knows: $($entries | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion)" } | Join-String -Separator ', ')"
+          }
+
+          $app = Start-Process (Join-Path $env:FTS_ROOT 'current\FluentTaskScheduler.exe') -PassThru
+          $patience = [System.Diagnostics.Stopwatch]::StartNew()
+          while ($app.MainWindowHandle -eq [IntPtr]::Zero) {
+            if ($app.HasExited) { throw "The app ended with exit code $($app.ExitCode) instead of opening its window." }
+            if ($patience.Elapsed.TotalSeconds -gt 60) { throw 'The app did not open its window within a minute.' }
+            Start-Sleep 1
+            $app.Refresh()
+          }
+          "All $($expected.Count) files are there, and the app opened its window: '$($app.MainWindowTitle)'"
+
+          $data = Join-Path $env:LOCALAPPDATA $env:DATA_FOLDER
+          if ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).ReminderLeadMinutes -ne 17) { throw "The user's settings did not come along." }
+          foreach ($folder in $data, (Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler')) {
+            if (-not (Test-Path "$folder\Scripts\Saved before.ps1")) { throw "The user's script is not in $folder\Scripts." }
+          }
+
+      - name: Show what happened
+        if: failure()
+        shell: pwsh
+        run: |
+          foreach ($folder in $env:FTS_ROOT, "$env:LOCALAPPDATA\FluentTaskScheduler", "$env:LOCALAPPDATA\TRGamer-tech") {
+            "--- $folder"
+            Get-ChildItem $folder -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notlike '*\current\*' } | Select-Object -ExpandProperty FullName
+          }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2 } -MaxEvents 50 -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -like '*FluentTaskScheduler*' } | Select-Object -First 5 |
+            ForEach-Object { "--- $($_.TimeCreated) $($_.ProviderName)"; $_.Message }
+          if (Test-Path new.log) {
+            '--- the installer'
+            Select-String -Path new.log -Pattern 'Disallowing installation|Doing action|Return value 3|RESTART MANAGER|Product: ' | Select-Object -ExpandProperty Line
+          }
+
   # An installed 1.9.0 has to get to this version by itself. Its updater reads the feed
   # (releases.*.json) attached to the release, downloads the package the feed names, compares
   # size and hash, and hands the package to Velopack's Update.exe. The download needs a
@@ -305,14 +483,23 @@ jobs:
   #
   # 1.9.0 is also the last version that keeps the user's files in the folder
   # %LOCALAPPDATA%\FluentTaskScheduler, which is the very folder its installer puts the app in
-  # when it is installed per user. The new version moves them out of there at its first start,
-  # copies the saved scripts, and must take nothing with it that belongs to the installer.
+  # when it is installed for one user. The new version moves them out of there at its first
+  # start, copies the saved scripts, and must take nothing with it that belongs to the installer.
+  #
+  # Installed for all users the app is in a folder that only an administrator can change. Here
+  # the updater runs as one from the start. That it asks Windows for the rights when the app
+  # runs without them is Velopack's part, and not gone through.
   verify-update:
     needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        installed: [for one user, for all users]
     runs-on: windows-latest
     timeout-minutes: 20
     env:
       VERSION: ${{ needs.package.outputs.version }}
+      INSTALLED: ${{ matrix.installed }}
     steps:
       - name: Download release files
         uses: actions/download-artifact@v8
@@ -360,9 +547,15 @@ jobs:
           }
 
           # The installer of 1.9.0 chooses its folder in a dialog. Without the dialog the app
-          # lands in the root of a drive, so the folder the dialog sets for "per user" is named.
-          $folder = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
-          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v install-1.9.0.log INSTALLFOLDER=`"$folder`"" -Wait -PassThru
+          # lands in the root of a drive, so the folder that the dialog would set is named.
+          $files = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
+          $folder = $files
+          $scope = ''
+          if ($env:INSTALLED -eq 'for all users') {
+            $folder = Join-Path $env:ProgramFiles 'FluentTaskScheduler'
+            $scope = 'ALLUSERS=1 MSIINSTALLPERUSER=""'
+          }
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v install-1.9.0.log $scope INSTALLFOLDER=`"$folder`"" -Wait -PassThru
           if ($install.ExitCode -ne 0) {
             Get-Content install-1.9.0.log -Tail 80
             throw "The installer of 1.9.0 ended with exit code $($install.ExitCode)."
@@ -379,17 +572,17 @@ jobs:
 
           "FTS_OLD_MSI=$msi" >> $env:GITHUB_ENV
           "FTS_ROOT=$folder" >> $env:GITHUB_ENV
+          "FTS_OLD_DATA=$files" >> $env:GITHUB_ENV
           "FTS_DATA=$(Join-Path $env:LOCALAPPDATA $env:DATA_FOLDER)" >> $env:GITHUB_ENV
 
       - name: Put files where 1.9.0 keeps them
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Set-Content (Join-Path $env:FTS_ROOT 'settings.json') '{ "Theme": "Dark", "ReminderLeadMinutes": 17 }'
-
+          New-Item -ItemType Directory -Force (Join-Path $env:FTS_OLD_DATA 'Scripts') | Out-Null
+          Set-Content (Join-Path $env:FTS_OLD_DATA 'settings.json') '{ "Theme": "Dark", "ReminderLeadMinutes": 17 }'
           Set-Content saved-with-1.9.0.ps1 "Write-Output 'Saved with 1.9.0'"
-          New-Item -ItemType Directory -Force (Join-Path $env:FTS_ROOT 'Scripts') | Out-Null
-          Copy-Item saved-with-1.9.0.ps1 (Join-Path $env:FTS_ROOT 'Scripts\Saved with 1.9.0.ps1')
+          Copy-Item saved-with-1.9.0.ps1 (Join-Path $env:FTS_OLD_DATA 'Scripts\Saved with 1.9.0.ps1')
 
       - name: Update the way the app does it
         timeout-minutes: 10
@@ -441,6 +634,13 @@ jobs:
           $found = "$($file.FileMajorPart).$($file.FileMinorPart).$($file.FileBuildPart)"
           if ($found -ne $env:VERSION) { throw "The app in $env:FTS_ROOT\current is version $found, not $env:VERSION." }
 
+          # winget goes by this list when it decides whether there is anything to upgrade.
+          $listed = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+                      Where-Object { $_.DisplayName -eq 'FluentTaskScheduler' -and -not $_.SystemComponent })
+          if ($listed.Count -ne 1 -or $listed[0].DisplayVersion -ne $env:VERSION) {
+            throw "Windows should list version $env:VERSION as installed and lists: $($listed.DisplayVersion -join ', ')"
+          }
+
           $list = Start-Process $exe -ArgumentList '--list' -Wait -PassThru -NoNewWindow -RedirectStandardOutput list.json
           if ($list.ExitCode -ne 0) { throw "The updated app answered --list with exit code $($list.ExitCode)." }
           $answer = "$(Get-Content list.json -Raw)".Trim()
@@ -457,11 +657,11 @@ jobs:
             if (-not (Test-Path $saved)) { "The script did not arrive in $env:FTS_DATA\Scripts." }
             elseif ((Get-FileHash $saved).Hash -ne (Get-FileHash saved-with-1.9.0.ps1).Hash) { 'The script is not the one that was saved with 1.9.0.' }
 
-            if (Test-Path (Join-Path $env:FTS_ROOT 'settings.json')) { 'settings.json is still in the install folder.' }
+            if (Test-Path (Join-Path $env:FTS_OLD_DATA 'settings.json')) { "settings.json is still in $env:FTS_OLD_DATA." }
 
             # A task that was created from a saved script with 1.9.0 names the script's file
             # there, so the scripts are copied and the old ones stay.
-            if (-not (Test-Path (Join-Path $env:FTS_ROOT 'Scripts\Saved with 1.9.0.ps1'))) {
+            if (-not (Test-Path (Join-Path $env:FTS_OLD_DATA 'Scripts\Saved with 1.9.0.ps1'))) {
               'The script is gone from the folder 1.9.0 kept it in, where tasks that were created back then run it from.'
             }
             foreach ($own in 'Update.exe', 'FluentTaskScheduler.exe', '.msi-installed', 'current\sq.version', "packages\FluentTaskScheduler-$env:VERSION-win-x64-full.nupkg") {
@@ -501,14 +701,15 @@ jobs:
         if: failure()
         shell: pwsh
         run: |
-          $root = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
+          $files = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
+          $root = if ($env:FTS_ROOT) { $env:FTS_ROOT } else { $files }
           $data = Join-Path $env:LOCALAPPDATA $env:DATA_FOLDER
 
           foreach ($file in 'Update.exe', 'current\FluentTaskScheduler.exe') {
             $item = Get-Item (Join-Path $root $file) -ErrorAction SilentlyContinue
             if ($item) { "$file is version $($item.VersionInfo.ProductVersion)" } else { "$file is not there" }
           }
-          foreach ($folder in $root, $data) {
+          foreach ($folder in @($root, $files, $data) | Select-Object -Unique) {
             "--- $folder"
             Get-ChildItem $folder -Recurse -Depth 1 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
           }
@@ -549,7 +750,7 @@ jobs:
     # A pushed tag always drafts a release, a manual run when it was asked to; neither does
     # unless everything above worked.
     if: github.event_name == 'push' || inputs.draft
-    needs: [package, verify-installer, verify-update, package-manifests]
+    needs: [package, verify-installer, verify-replacement, verify-update, package-manifests]
     runs-on: ubuntu-latest
     permissions:
       contents: write

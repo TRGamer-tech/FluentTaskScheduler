@@ -30,6 +30,7 @@ public sealed class AppPaths
         // roaming with the account: nearly everything in it is about the tasks of this computer.
         PublisherFolder = Path.Combine(localAppData, "TRGamer-tech");
         DataFolder = Path.Combine(PublisherFolder, "FluentTaskScheduler");
+        KeptBySetupFolder = Path.Combine(PublisherFolder, "KeptBySetup");
         Version19 = new AppPaths(Path.Combine(localAppData, "FluentTaskScheduler"));
     }
 
@@ -51,6 +52,13 @@ public sealed class AppPaths
     /// </summary>
     internal AppPaths? Version19 { get; }
 
-    /// <summary>The folder above the data folder, which is there for it alone; null for a data folder that somebody chose.</summary>
+    /// <summary>The folder above the data folder, which holds nothing but the app's; null for a data folder that somebody chose.</summary>
     internal string? PublisherFolder { get; }
+
+    /// <summary>
+    /// Where a Setup keeps the user's files while the version it replaces uninstalls itself, as
+    /// packaging/Complete-Setup.ps1 tells it to. It is gone again after that, unless something came
+    /// in between. Null for a data folder that somebody chose.
+    /// </summary>
+    internal string? KeptBySetupFolder { get; }
 }
