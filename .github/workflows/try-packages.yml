@@ -1,0 +1,29 @@
+name: Try the packages of the published 2.0.0
+
+# Temporary: installs the published 2.0.0 with Scoop, winget and Chocolatey. Goes away again once the answers are in.
+on:
+  push:
+    branches: [claude/intelligent-bohr-o0h672]
+    paths: ['.github/try-packages/**', '.github/workflows/try-packages.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: ${{ matrix.tool }} (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [scoop, winget, choco]
+        arch: [x64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: The manifest that Scoop had for 1.9.0
+        shell: pwsh
+        run: Copy-Item .github/try-packages/old-scoop.json old-scoop.json
+      - name: ${{ matrix.tool }}
+        shell: pwsh
+        run: ./.github/try-packages/packages.ps1 -Tool ${{ matrix.tool }}
