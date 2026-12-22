@@ -352,8 +352,10 @@ installation finds your settings and scripts again. To take them off the compute
 tasks, switches Start with Windows off, deletes the files and ends the app. A task that runs one of
 your saved scripts fails once the script is gone. Deleting the folder by hand while the app is
 closed does the same for the files; the portable ZIP has no uninstaller, so that is how a portable
-copy is removed for good. Tasks that are snoozed when the app is uninstalled stay disabled: resume
-them first, or enable them in the Task Scheduler of Windows.
+copy is removed for good. If there is a folder `KeptBySetup` next to it, delete that one too: a
+Setup that was interrupted left some of your files in it, and the next one would bring them back.
+Tasks that are snoozed when the app is uninstalled stay disabled: resume them first, or enable them
+in the Task Scheduler of Windows.
 
 Versions before 2.0 kept these files in `%LOCALAPPDATA%\FluentTaskScheduler`. For an installation
 for you alone that is also the folder of the app itself, and uninstalling removed it with
@@ -364,7 +366,9 @@ change such a script in the editor, the app changes that copy too, and it delete
 the script. That old folder is still removed by an uninstall, so create such a task anew from the
 library to make it independent of it. The Setup MSI uninstalls the version it replaces as well, but
 keeps your files from that folder in `%LOCALAPPDATA%\TRGamer-tech\KeptBySetup` in the meantime and
-puts them back. If it was interrupted in between, run it again.
+puts them back. If it was interrupted in between, run it again before you start the app. The app
+takes over only the files that its new folder does not have yet: settings you have saved there by
+then stay in use, and the ones from before stay in the old folder.
 
 2.0.0 was released more than once. The Setup MSI of the earlier builds, run over 1.9.0, could delete
 your settings and scripts and leave out files that the app needs to start. If the app has not started

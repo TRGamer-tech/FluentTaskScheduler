@@ -42,8 +42,10 @@ internal static class AppFiles
         "App_Log.txt.old", "Error_Log.txt.old", "Crash_Log.txt.old"
     ];
 
-    // The last two are the copy the script editor runs a script from.
-    private static readonly string[] Leftovers = ["settings.json.tmp", "snooze.json.tmp", "script-run-*.ps1", "script-run-*.ps1.tmp"];
+    // The script-run files are the copy the script editor runs a script from. The last one is a file
+    // that a Setup was bringing back into the folder of version 1.9, see UserFiles in the SetupHelper.
+    private static readonly string[] Leftovers =
+        ["settings.json.tmp", "snooze.json.tmp", "script-run-*.ps1", "script-run-*.ps1.tmp", "kept-by-setup.tmp"];
 
     /// <summary>
     /// The app's own among the entries directly in <paramref name="folder"/>, as a list that is

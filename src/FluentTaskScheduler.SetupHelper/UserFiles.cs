@@ -8,9 +8,16 @@ namespace FluentTaskScheduler.SetupHelper;
 /// </summary>
 internal static class UserFiles
 {
+    /// <summary>
+    /// A copy that is not complete yet, directly in the folder. Setups run one after the other, so
+    /// one name will do. The app has it on its list of leftovers, for a Setup that did not get to
+    /// the end.
+    /// </summary>
+    internal const string UnfinishedCopy = "kept-by-setup.tmp";
+
     // What an installation has directly in that folder. Whatever else is in there is the user's.
     private static readonly string[] OfTheInstallation =
-        ["current", "packages", "Update.exe", "FluentTaskScheduler.exe", ".msi-installed", "velopack.log"];
+        ["current", "packages", "Update.exe", "FluentTaskScheduler.exe", ".msi-installed", "velopack.log", UnfinishedCopy];
 
     /// <summary>
     /// Copies the user's files to the safe place. The originals stay, so nothing is lost when the
@@ -42,7 +49,7 @@ internal static class UserFiles
         if (!Directory.Exists(safePlace)) return;
 
         var failures = new List<Exception>();
-        Move(new DirectoryInfo(safePlace), folder, failures);
+        Move(new DirectoryInfo(safePlace), folder, Path.Combine(folder, UnfinishedCopy), failures);
         if (failures.Count > 0) throw new IOException($"Not every file could be brought back from {safePlace}.", failures[0].HResult);
     }
 
@@ -59,7 +66,7 @@ internal static class UserFiles
         }
     }
 
-    private static void Move(DirectoryInfo from, string to, List<Exception> failures)
+    private static void Move(DirectoryInfo from, string to, string unfinishedCopy, List<Exception> failures)
     {
         Directory.CreateDirectory(to);
         foreach (FileSystemInfo entry in from.GetFileSystemInfos())
@@ -67,9 +74,9 @@ internal static class UserFiles
             string target = Path.Combine(to, entry.Name);
             try
             {
-                if (entry is DirectoryInfo folder) Move(folder, target, failures);
-                else if (!File.Exists(target)) MoveFile(entry.FullName, target);
-                else Discard(entry);
+                if (entry is DirectoryInfo folder) Move(folder, target, unfinishedCopy, failures);
+                else if (!File.Exists(target)) MoveFile(entry.FullName, target, unfinishedCopy);
+                else Discard(entry.FullName);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -88,7 +95,7 @@ internal static class UserFiles
         }
     }
 
-    private static void MoveFile(string source, string target)
+    private static void MoveFile(string source, string target, string unfinishedCopy)
     {
         try
         {
@@ -98,23 +105,25 @@ internal static class UserFiles
         {
             // A program that reads a file can keep it from being moved, but not from being copied.
             // Under another name first, because whatever has the real name counts as brought back.
-            string unfinished = $"{target}.{Guid.NewGuid():N}.tmp";
+            Discard(unfinishedCopy);
             try
             {
-                File.Copy(source, unfinished);
-                File.Move(unfinished, target);
+                File.Copy(source, unfinishedCopy);
+                PastOtherUse(() => File.Move(unfinishedCopy, target));
             }
             finally
             {
-                File.Delete(unfinished);
+                Discard(unfinishedCopy);
             }
         }
     }
 
-    private static void Discard(FileSystemInfo file)
+    private static void Discard(string file)
     {
-        file.Attributes = FileAttributes.Normal;
-        file.Delete();
+        if (!File.Exists(file)) return;
+
+        File.SetAttributes(file, FileAttributes.Normal);   // Windows does not delete a read-only file.
+        File.Delete(file);
     }
 
     /// <summary>Another program, such as a virus scanner, can have a file open for a moment.</summary>
