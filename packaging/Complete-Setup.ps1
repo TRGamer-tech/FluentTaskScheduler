@@ -1,0 +1,128 @@
+<#
+.SYNOPSIS
+Completes a Setup MSI the way "vpk pack" leaves it, so that it can take the place of an installed
+older version.
+
+.DESCRIPTION
+An MSI that replaces a version lets that one uninstall itself first and then installs its own
+files. As vpk packs it, two things go wrong with that:
+
+- Windows Installer chooses the files to install while the older version is still there. It leaves
+  out a file that the older version has with a higher version number, and then removes the older
+  one together with the older version. The Setup of 2.0.0, run over 1.9.0, lost
+  Microsoft.WinUI.dll that way, and the app did not start. REINSTALLMODE=amus makes Windows
+  Installer install every file, whatever it finds.
+- Uninstalling deletes %LOCALAPPDATA%\FluentTaskScheduler. Versions before 2.0 keep the settings
+  and scripts there, and tasks created from those scripts run them from there for good. The
+  helper, src/FluentTaskScheduler.SetupHelper, copies them to a safe place before the older
+  version is removed and puts them back right after.
+
+And the dialog that asks whom to install for preselects "all users". With an installation for one
+user present, that would put a second one next to it, so then it preselects "just for you".
+
+The release workflow runs this on every MSI it packs. Changing an MSI needs Windows. The script
+keeps to what Windows PowerShell 5.1 and PowerShell 7 both understand.
+
+.EXAMPLE
+dotnet build src/FluentTaskScheduler.SetupHelper -c Release -o helper
+.\packaging\Complete-Setup.ps1 -Setup Releases\FluentTaskScheduler-win-x64.msi -Helper helper\FluentTaskScheduler.SetupHelper.exe
+#>
+[CmdletBinding()]
+param(
+    # The MSI. It is changed in place.
+    [Parameter(Mandatory = $true)]
+    [string] $Setup,
+
+    # The built FluentTaskScheduler.SetupHelper.exe.
+    [Parameter(Mandatory = $true)]
+    [string] $Helper
+)
+
+$ErrorActionPreference = 'Stop'
+$Setup = (Resolve-Path -LiteralPath $Setup).ProviderPath
+$Helper = (Resolve-Path -LiteralPath $Helper).ProviderPath
+
+# Windows PowerShell does not see the members of Windows Installer's objects, so they are called
+# by name.
+function Invoke-Member($Object, [string] $Name, [System.Reflection.BindingFlags] $Kind, [object[]] $Arguments) {
+    $Object.GetType().InvokeMember($Name, $Kind, $null, $Object, $Arguments)
+}
+
+# Runs one statement. A "?" in it stands for the next of the values: a text, a number, or a file
+# whose content goes into the database. Returns the first column of the first row, if there is one.
+function Invoke-Sql([string] $Sql, [object[]] $Values = @()) {
+    $view = Invoke-Member $database 'OpenView' 'InvokeMethod' @($Sql)
+    $record = Invoke-Member $windowsInstaller 'CreateRecord' 'InvokeMethod' @($Values.Count)
+    for ($i = 1; $i -le $Values.Count; $i++) {
+        $value = $Values[$i - 1]
+        if ($value -is [System.IO.FileInfo]) { Invoke-Member $record 'SetStream' 'InvokeMethod' @($i, $value.FullName) | Out-Null }
+        elseif ($value -is [int]) { Invoke-Member $record 'IntegerData' 'SetProperty' @($i, $value) | Out-Null }
+        else { Invoke-Member $record 'StringData' 'SetProperty' @($i, $value) | Out-Null }
+    }
+    Invoke-Member $view 'Execute' 'InvokeMethod' @($record) | Out-Null
+    if ($Sql -like 'SELECT *') {
+        $row = Invoke-Member $view 'Fetch' 'InvokeMethod' $null
+        if ($row) { Invoke-Member $row 'StringData' 'GetProperty' @(1) }
+    }
+    Invoke-Member $view 'Close' 'InvokeMethod' $null | Out-Null
+}
+
+function Get-Sequence([string] $Table, [string] $Action) {
+    $number = Invoke-Sql "SELECT ``Sequence`` FROM ``$Table`` WHERE ``Action`` = '$Action'"
+    if (-not $number) { throw "$Setup has no $Action in $Table, so vpk packs it differently now." }
+    [int] $number
+}
+
+function Add-Action([string] $Name, [int] $Type, [string] $Source, [string] $Target) {
+    Invoke-Sql 'INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) VALUES (?, ?, ?, ?)' @($Name, $Type, $Source, $Target)
+}
+
+function Add-ToSequence([string] $Table, [string] $Action, [string] $Condition, [int] $Number) {
+    Invoke-Sql "INSERT INTO ``$Table`` (``Action``, ``Condition``, ``Sequence``) VALUES (?, ?, ?)" @($Action, $Condition, $Number)
+}
+
+$windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
+$readAndChange = 1
+$database = Invoke-Member $windowsInstaller 'OpenDatabase' 'InvokeMethod' @($Setup, $readAndChange)
+
+# Every file is installed, whatever is there; registry values and shortcuts as by default.
+Invoke-Sql 'INSERT INTO `Property` (`Property`, `Value`) VALUES (?, ?)' @('REINSTALLMODE', 'amus')
+
+# The helper runs right before and right after the removal, as the user who installs, whose files
+# these are. All of that happens before the new version changes anything.
+$validate = Get-Sequence 'InstallExecuteSequence' 'InstallValidate'
+$remove = Get-Sequence 'InstallExecuteSequence' 'RemoveExistingProducts'
+$initialize = Get-Sequence 'InstallExecuteSequence' 'InstallInitialize'
+if (-not ($validate -lt $remove -and $remove -lt $initialize -and $initialize - $validate -gt 3)) {
+    throw "$Setup removes the older version at another point ($validate, $remove, $initialize) than this script knows."
+}
+
+$helperName = 'SetupHelper'
+$folder = '"[LocalAppDataFolder]FluentTaskScheduler"'
+$safePlace = '"[LocalAppDataFolder]TRGamer-tech\KeptBySetup"'
+$olderVersionFound = 'WIX_UPGRADE_DETECTED'
+$runProgram = 2          # msidbCustomActionTypeExe, stored in the MSI: a failure ends the installation
+$carryOnAnyway = 64      # msidbCustomActionTypeContinue: the older version is gone by then
+
+Invoke-Sql 'INSERT INTO `Binary` (`Name`, `Data`) VALUES (?, ?)' @($helperName, (Get-Item -LiteralPath $Helper))
+Add-Action 'KeepUserFiles' $runProgram $helperName "keep $folder $safePlace"
+Add-Action 'PutUserFilesBack' ($runProgram + $carryOnAnyway) $helperName "put-back $safePlace $folder"
+Invoke-Sql "UPDATE ``InstallExecuteSequence`` SET ``Sequence`` = $($validate + 2) WHERE ``Action`` = 'RemoveExistingProducts'"
+Add-ToSequence 'InstallExecuteSequence' 'KeepUserFiles' $olderVersionFound ($validate + 1)
+Add-ToSequence 'InstallExecuteSequence' 'PutUserFilesBack' $olderVersionFound ($validate + 3)
+
+# Before the dialogs open, Windows Installer looks for older versions of this user alone.
+$setProperty = 51        # msidbCustomActionTypeTextData + msidbCustomActionTypeProperty
+$find = Get-Sequence 'InstallUISequence' 'FindRelatedProducts'
+Add-Action 'PreselectJustForYou' $setProperty 'WixAppFolder' 'WixPerUserFolder'
+Add-ToSequence 'InstallUISequence' 'PreselectJustForYou' $olderVersionFound ($find + 1)
+
+Invoke-Member $database 'Commit' 'InvokeMethod' $null | Out-Null
+
+# The database keeps the file open for as long as it lives.
+[System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($database) | Out-Null
+[System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($windowsInstaller) | Out-Null
+[GC]::Collect()
+[GC]::WaitForPendingFinalizers()
+
+"$(Split-Path $Setup -Leaf) installs every file and carries the user's files over the removal of an older version."
