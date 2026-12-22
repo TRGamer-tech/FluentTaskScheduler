@@ -1,0 +1,57 @@
+name: Try the published 2.0.0
+
+# Temporary: takes the new 2.0.0 from GitHub the way its users do. Goes away again once the answers are in.
+on:
+  push:
+    branches: [claude/intelligent-bohr-o0h672]
+    paths: ['.github/try-public/**', '.github/workflows/try-public.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  try:
+    name: ${{ matrix.way }} (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [update-for-one-user, update-for-all-users, setup-over-the-old-one, check-in-the-new-one]
+        arch: [x64]
+        include:
+          - { way: update-for-one-user, arch: arm64 }
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 20
+    env:
+      TRY_PICTURES: ${{ github.workspace }}\pictures
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Get the public files and the button presser
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force $env:RUNNER_TEMP/new, $env:TRY_PICTURES | Out-Null
+          foreach ($file in 'Setup-${{ matrix.arch }}.msi', 'Portable-${{ matrix.arch }}.zip') {
+            Invoke-WebRequest "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/latest/download/$file" -OutFile "$env:RUNNER_TEMP/new/$file" -MaximumRetryCount 3 -RetryIntervalSec 5
+            "$file $((Get-FileHash "$env:RUNNER_TEMP/new/$file" -Algorithm SHA256).Hash)"
+          }
+          if ('${{ matrix.way }}' -eq 'setup-over-the-old-one') { gh run download 51025873562 --name published-2.0.0 --dir $env:RUNNER_TEMP/published }
+          Copy-Item .github/try-public $env:RUNNER_TEMP/drive -Recurse
+          dotnet build $env:RUNNER_TEMP/drive/Drive.csproj -c Release -o $env:RUNNER_TEMP/drive/out
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
+      - name: ${{ matrix.way }}
+        shell: pwsh
+        run: |
+          $published = "$env:RUNNER_TEMP\published\Setup-${{ matrix.arch }}.msi"
+          ./.github/try-public/try.ps1 -Way ${{ matrix.way }} -Arch ${{ matrix.arch }} -Drive $env:RUNNER_TEMP/drive/out/Drive.exe -New $env:RUNNER_TEMP\new\Setup-${{ matrix.arch }}.msi -Published $(if (Test-Path $published) { $published } else { '' })
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.way }}-${{ matrix.arch }}
+          path: pictures/
