@@ -5,7 +5,7 @@ older version.
 
 .DESCRIPTION
 An MSI that replaces a version lets that one uninstall itself first and then installs its own
-files. As vpk packs it, two things go wrong with that:
+files. As vpk packs it, three things go wrong with that:
 
 - Windows Installer chooses the files to install while the older version is still there. It leaves
   out a file that the older version has with a higher version number, and then removes the older
@@ -16,6 +16,8 @@ files. As vpk packs it, two things go wrong with that:
   and scripts there, and tasks created from those scripts run them from there for good. The
   helper, src/FluentTaskScheduler.SetupHelper, copies them to a safe place before the older
   version is removed and puts them back right after.
+- Version 2.0.0 does not let Windows Installer close it. While it runs in the notification area
+  its files stay in use, and Windows wants to be restarted. The helper asks it to end first.
 
 And the dialog that asks whom to install for preselects "all users". With an installation for one
 user present, that would put a second one next to it, so then it preselects "just for you".
@@ -88,8 +90,9 @@ $database = Invoke-Member $windowsInstaller 'OpenDatabase' 'InvokeMethod' @($Set
 # Every file is installed, whatever is there; registry values and shortcuts as by default.
 Invoke-Sql 'INSERT INTO `Property` (`Property`, `Value`) VALUES (?, ?)' @('REINSTALLMODE', 'amus')
 
-# The helper runs right before and right after the removal, as the user who installs, whose files
-# these are. All of that happens before the new version changes anything.
+# The helper runs as the user who installs, whose app and whose files these are. It ends the app
+# before InstallValidate, which looks for programs that use the files. The files it carries over
+# right before and right after the removal, before the new version changes anything.
 $validate = Get-Sequence 'InstallExecuteSequence' 'InstallValidate'
 $remove = Get-Sequence 'InstallExecuteSequence' 'RemoveExistingProducts'
 $initialize = Get-Sequence 'InstallExecuteSequence' 'InstallInitialize'
@@ -102,12 +105,14 @@ $folder = '"[LocalAppDataFolder]FluentTaskScheduler"'
 $safePlace = '"[LocalAppDataFolder]TRGamer-tech\KeptBySetup"'
 $olderVersionFound = 'WIX_UPGRADE_DETECTED'
 $runProgram = 2          # msidbCustomActionTypeExe, stored in the MSI: a failure ends the installation
-$carryOnAnyway = 64      # msidbCustomActionTypeContinue: the older version is gone by then
+$carryOnAnyway = 64      # msidbCustomActionTypeContinue: a failure does not
 
 Invoke-Sql 'INSERT INTO `Binary` (`Name`, `Data`) VALUES (?, ?)' @($helperName, (Get-Item -LiteralPath $Helper))
+Add-Action 'EndRunningApp' ($runProgram + $carryOnAnyway) $helperName 'end FluentTaskScheduler'
 Add-Action 'KeepUserFiles' $runProgram $helperName "keep $folder $safePlace"
 Add-Action 'PutUserFilesBack' ($runProgram + $carryOnAnyway) $helperName "put-back $safePlace $folder"
 Invoke-Sql "UPDATE ``InstallExecuteSequence`` SET ``Sequence`` = $($validate + 2) WHERE ``Action`` = 'RemoveExistingProducts'"
+Add-ToSequence 'InstallExecuteSequence' 'EndRunningApp' $olderVersionFound ($validate - 1)
 Add-ToSequence 'InstallExecuteSequence' 'KeepUserFiles' $olderVersionFound ($validate + 1)
 Add-ToSequence 'InstallExecuteSequence' 'PutUserFilesBack' $olderVersionFound ($validate + 3)
 

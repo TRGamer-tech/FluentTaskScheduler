@@ -27,7 +27,8 @@
 
     <!-- The Setup's helper is a program for the .NET Framework. Its logic is tested here as source. -->
     <ItemGroup>
-        <Compile Include="..\..\src\FluentTaskScheduler.SetupHelper\UserFiles.cs" Link="UserFiles.cs" />
+        <Compile Include="..\..\src\FluentTaskScheduler.SetupHelper\RunningApp.cs" Link="SetupHelper\RunningApp.cs" />
+        <Compile Include="..\..\src\FluentTaskScheduler.SetupHelper\UserFiles.cs" Link="SetupHelper\UserFiles.cs" />
     </ItemGroup>
 
 </Project>
