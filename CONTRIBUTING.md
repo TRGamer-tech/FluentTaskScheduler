@@ -151,6 +151,8 @@ The three files follow the [winget multi-file manifest schema 1.12](https://gith
 | `TRGamer-tech.FluentTaskScheduler.locale.en-US.yaml` | Localised metadata |
 | `TRGamer-tech.FluentTaskScheduler.installer.yaml` | Installer URLs, hashes and product codes |
 
+The installer manifest names each MSI twice, once per scope. Told nothing, the MSI installs for the current user, and an app that is installed for all users would get a second copy next to it. So keep both entries. The Chocolatey script looks for itself which of the two is installed.
+
 **Submission steps:**
 
 1. Validate locally:

@@ -101,11 +101,11 @@ function Set-Value([string] $Manifest, [string] $Pattern, [string] $Value, [int]
 
 # In every manifest the SHA-256 of a download stands on the line after the link to it. It is
 # written in the case the manifest has used so far: Scoop's is lower case, the others are upper.
-function Set-Hash([string] $Manifest, [string] $Download) {
+function Set-Hash([string] $Manifest, [string] $Download, [int] $Times = 1) {
     $pattern = '(?<=/' + [regex]::Escape($Download) + '["'',]*\r?\n[^\r\n]*?)\b[0-9A-Fa-f]{64}\b'
     $current = [regex]::Match($text[$Manifest], $pattern).Value
     $value = if ($current -ceq $current.ToLowerInvariant()) { $hash[$Download].ToLowerInvariant() } else { $hash[$Download] }
-    Set-Value $Manifest $pattern $value
+    Set-Value $Manifest $pattern $value -Times $Times
 }
 
 $anyVersion = '\d+\.\d+\.\d+'
@@ -116,11 +116,12 @@ foreach ($manifest in "$winget.yaml", $wingetLocale, $wingetInstaller) {
     Set-Value $manifest ('(?<=^PackageVersion: )' + $anyVersion) $Version
 }
 Set-Value $wingetLocale $inReleaseLink $Version
-Set-Value $wingetInstaller $inDownloadLink $Version -Times 2
+# winget's manifest has each installer twice: for the current user and for all users.
+Set-Value $wingetInstaller $inDownloadLink $Version -Times 4
 foreach ($installer in $installers) {
-    Set-Hash $wingetInstaller $installer
+    Set-Hash $wingetInstaller $installer -Times 2
     $afterTheHash = '(?<=/' + [regex]::Escape($installer) + '\r?\n[^\r\n]*\r?\n\s*ProductCode: ")\{[0-9A-Fa-f-]{36}\}'
-    Set-Value $wingetInstaller $afterTheHash $productCode[$installer]
+    Set-Value $wingetInstaller $afterTheHash $productCode[$installer] -Times 2
 }
 
 Set-Value $scoop ('(?<="version": ")' + $anyVersion) $Version

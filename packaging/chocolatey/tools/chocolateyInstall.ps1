@@ -26,4 +26,10 @@ $packageArgs = @{
   validExitCodes = @(0, 3010, 1641)
 }
 
+# Told nothing, the installer installs for the current user, next to an app that is installed for
+# all users. That one is to be upgraded instead.
+if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:FluentTaskScheduler') {
+    $packageArgs.silentArgs += ' ALLUSERS=1 MSIINSTALLPERUSER=""'
+}
+
 Install-ChocolateyPackage @packageArgs

@@ -8,14 +8,33 @@ UpgradeBehavior: install
 # ProductCode is set per installer below, not at the root: every `vpk pack` run gives the MSI a
 # new one, and the x64 and arm64 installers of one version differ. CONTRIBUTING.md shows how to
 # read it from an installer.
+#
+# Each installer is listed for both scopes. Told nothing, it installs for the current user, next
+# to an app that is installed for all users. winget upgrades with the entry of the same scope.
 Installers:
   - Architecture: x64
+    Scope: user
     InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-x64.msi
     InstallerSha256: 289CEF18D62CC7560E8B8FCCE343147513C61F8EA13F9A8789DB89606D0B839D
     ProductCode: "{0F8B6012-0447-49AD-9F4E-0DCA208F7CDA}"
+  - Architecture: x64
+    Scope: machine
+    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-x64.msi
+    InstallerSha256: 289CEF18D62CC7560E8B8FCCE343147513C61F8EA13F9A8789DB89606D0B839D
+    ProductCode: "{0F8B6012-0447-49AD-9F4E-0DCA208F7CDA}"
+    InstallerSwitches:
+      Custom: ALLUSERS=1 MSIINSTALLPERUSER=""
   - Architecture: arm64
+    Scope: user
     InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-arm64.msi
     InstallerSha256: 20A45D3E0981BB27D3582CEE6260746F479BD4872F54DCB7B412366460DDD142
     ProductCode: "{46546081-4B45-4ABD-8E0F-82F75D5E38F7}"
+  - Architecture: arm64
+    Scope: machine
+    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-arm64.msi
+    InstallerSha256: 20A45D3E0981BB27D3582CEE6260746F479BD4872F54DCB7B412366460DDD142
+    ProductCode: "{46546081-4B45-4ABD-8E0F-82F75D5E38F7}"
+    InstallerSwitches:
+      Custom: ALLUSERS=1 MSIINSTALLPERUSER=""
 ManifestType: installer
 ManifestVersion: 1.12.0
