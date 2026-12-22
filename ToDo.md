@@ -26,6 +26,14 @@
 
 # Changelog:
 
+## [Unreleased]
+
+- When another program has one of your files open, the Setup copies the file back instead of moving
+  it. A Setup that is killed during that copy no longer leaves half a file behind for good: the next
+  start of the app deletes it, and so does Delete App Data.
+- The README names the folder `KeptBySetup` where it explains how to delete the app's files by hand,
+  and says why a Setup that was interrupted should be run again before the app is started.
+
 ## [V2.0.0] - 2026-12-22
 
 This is the build that replaced the one of 2026-12-21 under the same number. What the build before
