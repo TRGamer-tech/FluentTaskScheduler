@@ -310,9 +310,9 @@ jobs:
 
   # Installs the new version over an older one, as somebody with a download does, and winget and
   # Chocolatey for an upgrade. The older version uninstalls itself in the middle of that, and
-  # must take nothing with it: over 1.9.0, the installer of 2.0.0 left two files out and deleted
-  # the user's settings and scripts. An app that lacks a file can still answer a command and fail
-  # to open its window, so here the window is waited for.
+  # must take nothing with it: over 1.9.0, the first installer of 2.0.0 left two files out and
+  # deleted the user's settings and scripts. An app that lacks a file can still answer a command
+  # and fail to open its window, so here the window is waited for.
   verify-replacement:
     needs: package
     strategy:
@@ -320,7 +320,8 @@ jobs:
       matrix:
         arch: [x64, arm64]
         # The last version that has the user's files where uninstalling deletes them, and the
-        # version that most people have.
+        # version that most people have. That one may have the same number as the new one: a trial
+        # run, or a release that is to be replaced.
         older: [1.9.0, latest]
         installed: [for all users, for one user]
         include:
@@ -351,8 +352,8 @@ jobs:
           if ($older -eq 'latest') {
             $older = "$(gh release view --json tagName --jq .tagName)".Trim() -replace '^V', ''
             if ($LASTEXITCODE -ne 0) { throw 'The latest release could not be looked up.' }
-            if ([version] $older -ge [version] $env:VERSION) {
-              "::notice::The latest release is $older, so there is nothing published that $env:VERSION would replace."
+            if ([version] $older -gt [version] $env:VERSION) {
+              "::notice::The latest release is $older, which $env:VERSION does not replace."
               exit 0
             }
           }
@@ -415,21 +416,25 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
 
-          # The portable zip has the same app, so it says which files there have to be.
+          # The portable zip has the same app, so it says which files there have to be, and with
+          # which content: the number of the older version may be the same.
           Add-Type -Assembly System.IO.Compression.FileSystem
-          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "Dist/Portable-$env:ARCH.zip").Path)
-          $expected = @($zip.Entries | Where-Object { $_.FullName -like 'current/*' -and $_.Name })
+          $portable = Join-Path $env:RUNNER_TEMP 'portable'
+          [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path "Dist/Portable-$env:ARCH.zip").Path, $portable)
+          $expected = @(Get-ChildItem "$portable\current" -Recurse -File)
           $missing = @($expected | Where-Object {
-            $file = Get-Item -LiteralPath (Join-Path $env:FTS_ROOT $_.FullName) -ErrorAction SilentlyContinue
-            -not $file -or $file.Length -ne $_.Length
+            $file = Join-Path $env:FTS_ROOT $_.FullName.Substring($portable.Length)
+            -not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash
           })
-          $zip.Dispose()
-          if ($missing) { throw "$($missing.Count) of the app's $($expected.Count) files are not there, or are others: $($missing.FullName -join ', ')" }
+          if ($missing) { throw "$($missing.Count) of the app's $($expected.Count) files are not there, or are others: $($missing.Name -join ', ')" }
 
-          $listed = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
-                      Where-Object { $_.DisplayName -eq 'FluentTaskScheduler' -and -not $_.SystemComponent })
-          if ($listed.Count -ne 1 -or $listed[0].DisplayVersion -ne $env:VERSION) {
-            throw "Windows should list version $env:VERSION as installed and lists: $($listed.DisplayVersion -join ', ')"
+          # The entry people see, and the hidden one of the MSI. A second one of those is an older
+          # version that is still installed as far as Windows knows.
+          $entries = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+                       Where-Object { $_.DisplayName -eq 'FluentTaskScheduler' })
+          $listed = @($entries | Where-Object { -not $_.SystemComponent })
+          if ($listed.Count -ne 1 -or $listed[0].DisplayVersion -ne $env:VERSION -or $entries.Count -ne 2) {
+            throw "Windows should know one installation, of version $env:VERSION, and knows: $($entries | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion)" } | Join-String -Separator ', ')"
           }
 
           $app = Start-Process (Join-Path $env:FTS_ROOT 'current\FluentTaskScheduler.exe') -PassThru
