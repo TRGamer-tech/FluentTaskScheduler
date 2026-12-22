@@ -5,6 +5,13 @@ PackageVersion: 2.0.0
 MinimumOSVersion: "10.0.17763.0"
 InstallerType: wix
 UpgradeBehavior: install
+# The entry that Windows lists the app with, the same for every version. winget recognizes an
+# installed app by it: the MSI's own entry, the one with the ProductCode below, is hidden.
+AppsAndFeaturesEntries:
+  - DisplayName: FluentTaskScheduler
+    Publisher: FluentTaskScheduler
+    ProductCode: MSI:FluentTaskScheduler
+    InstallerType: exe
 # ProductCode is set per installer below, not at the root: every `vpk pack` run gives the MSI a
 # new one, and the x64 and arm64 installers of one version differ. CONTRIBUTING.md shows how to
 # read it from an installer.
