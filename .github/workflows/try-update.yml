@@ -1,0 +1,60 @@
+name: Try the update from 1.9.0
+
+# Temporary: how an installed 1.9.0 gets to the published 2.0.0, one way per machine. Goes away
+# again once the answers are in.
+on:
+  push:
+    branches: [claude/intelligent-bohr-o0h672]
+    paths: ['.github/try-update/**', '.github/workflows/try-update.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: ${{ matrix.way }} (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64]
+        way:
+          - check-without-admin-rights
+          - prompt-as-admin
+          - prompt-just-me
+          - check-at-once-as-admin
+          - whats-new-as-admin
+          - setup-for-everyone
+          - setup-silent
+          - setup-dialogs
+        include:
+          - { arch: arm64, way: prompt-as-admin }
+          - { arch: arm64, way: setup-for-everyone }
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 20
+    env:
+      TRY_PICTURES: ${{ github.workspace }}\pictures
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # Outside the repository, whose build settings are not meant for it.
+      - name: Build the button presser
+        shell: pwsh
+        run: |
+          Copy-Item .github/try-update $env:RUNNER_TEMP/drive -Recurse
+          dotnet build $env:RUNNER_TEMP/drive/Drive.csproj -c Release -o $env:RUNNER_TEMP/drive/out
+          New-Item -ItemType Directory -Force $env:TRY_PICTURES | Out-Null
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
+
+      - name: ${{ matrix.way }}
+        shell: pwsh
+        run: ./.github/try-update/try.ps1 -Arch ${{ matrix.arch }} -Way ${{ matrix.way }} -Drive $env:RUNNER_TEMP/drive/out/Drive.exe
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.way }}-${{ matrix.arch }}
+          path: pictures/
