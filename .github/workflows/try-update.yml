@@ -18,22 +18,14 @@ jobs:
       matrix:
         arch: [x64]
         way:
-          - published-on-a-clean-machine-everyone
-          - published-on-a-clean-machine-just-me
-          - published-over-just-me
-          - published-over-silent
-          - completed-over-everyone
-          - completed-over-just-me
-          - completed-over-silent
-          - completed-over-the-broken-one
-          - completed-over-an-updated-one
-          - completed-dialogs-over-everyone
-          - completed-dialogs-over-just-me
-          - completed-dialogs-over-just-me-for-all-users
-          - update-for-everyone
+          - update-for-everyone-by-an-administrator
+          - update-for-everyone-refused
+          - completed-over-a-running-2.0.0
+          - completed-dialogs-over-a-running-2.0.0
+          - completed-dialogs-over-an-updated-one-for-everyone
+          - own-over-own
         include:
-          - { arch: arm64, way: completed-over-everyone }
-          - { arch: arm64, way: completed-over-just-me }
+          - { arch: arm64, way: completed-over-a-running-2.0.0 }
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
     timeout-minutes: 25
     env:
@@ -55,16 +47,19 @@ jobs:
           New-Item -ItemType Directory -Force $env:TRY_PICTURES | Out-Null
           if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
 
-      - name: Pack the app of this branch as 1.9.5
-        if: matrix.way == 'update-for-everyone'
+      - name: Pack the app of this branch
+        if: startsWith(matrix.way, 'update-for-everyone') || matrix.way == 'own-over-own'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet tool install -g vpk --version 1.2.161
-          dotnet publish src/FluentTaskScheduler -c Release -p:Platform=x64 -p:Version=1.9.5 -o publish
-          vpk pack -u FluentTaskScheduler -v 1.9.5 -c win-x64 -o Releases -p publish -e FluentTaskScheduler.exe --msi --instLocation Either --msiTopBanner Assets/MSI-Logo.bmp --msiDialogBackground Assets/MSI-Banner.bmp
-          ./packaging/Complete-Setup.ps1 -Setup Releases/FluentTaskScheduler-win-x64.msi -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
+          foreach ($version in $(if ('${{ matrix.way }}' -eq 'own-over-own') { '2.0.1', '2.0.2' } else { '1.9.5' })) {
+            dotnet publish src/FluentTaskScheduler -c Release -p:Platform=x64 "-p:Version=$version" -o "publish-$version"
+            vpk pack -u FluentTaskScheduler -v $version -c win-x64 -o "Releases-$version" -p "publish-$version" -e FluentTaskScheduler.exe --msi --instLocation Either --msiTopBanner Assets/MSI-Logo.bmp --msiDialogBackground Assets/MSI-Banner.bmp
+            ./packaging/Complete-Setup.ps1 -Setup "Releases-$version/FluentTaskScheduler-win-x64.msi" -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
+            Copy-Item "Releases-$version/FluentTaskScheduler-win-x64.msi" "$env:RUNNER_TEMP/Own-$version.msi"
+          }
 
       - name: ${{ matrix.way }}
         shell: pwsh
@@ -72,7 +67,8 @@ jobs:
           ./.github/try-update/try.ps1 -Arch ${{ matrix.arch }} -Way ${{ matrix.way }}
           -Drive $env:RUNNER_TEMP/drive/out/Drive.exe
           -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
-          -Own Releases\FluentTaskScheduler-win-x64.msi
+          -Own $env:RUNNER_TEMP\Own-${{ matrix.way == 'own-over-own' && '2.0.1' || '1.9.5' }}.msi
+          -OwnNewer $env:RUNNER_TEMP\Own-2.0.2.msi
 
       - uses: actions/upload-artifact@v7
         if: always()

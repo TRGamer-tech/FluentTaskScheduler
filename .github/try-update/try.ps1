@@ -1,5 +1,5 @@
 # Temporary: replaces an installed version with another one on a fresh machine, one way per run.
-param([string] $Arch, [string] $Way, [string] $Drive, [string] $Helper, [string] $Own)
+param([string] $Arch, [string] $Way, [string] $Drive, [string] $Helper, [string] $Own, [string] $OwnNewer)
 $ErrorActionPreference = 'Stop'
 
 $machineFolder = "$env:ProgramFiles\FluentTaskScheduler"
@@ -55,8 +55,9 @@ function Install([string] $msi, [string] $for, [string] $log) {
     'just-me-old'  { , "INSTALLFOLDER=`"$userFolder`"" }
     default        { }
   }
+  $clock = [System.Diagnostics.Stopwatch]::StartNew()
   $run = Start-Process msiexec.exe -ArgumentList (@('/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$env:TRY_PICTURES\$log.log`"") + $properties) -Wait -PassThru
-  "installed $(Split-Path $msi -Leaf) $properties -> exit code $($run.ExitCode)"
+  "installed $(Split-Path $msi -Leaf) $properties -> exit code $($run.ExitCode) after $([int] $clock.Elapsed.TotalSeconds) s"
 }
 
 function Get-Installed {
@@ -102,81 +103,101 @@ function Start-Old([string] $folder) {
 function Get-MsiLines([string] $log, [string] $pattern) {
   Select-String -Path "$env:TRY_PICTURES\$log.log" -Pattern $pattern | Select-Object -First 24 -ExpandProperty Line | ForEach-Object { "      msi: $($_.Substring(0, [Math]::Min(230, $_.Length)))" }
 }
-$interesting = 'Disallowing installation|Doing action: (KeepUserFiles|RemoveExistingProducts|PutUserFilesBack|PreselectJustForYou)|(KeepUserFiles|PutUserFilesBack).*(error|Return value)|Error 17|Product: .* -- |WIX_UPGRADE_DETECTED property|MainEngineThread is returning'
+$interesting = 'Disallowing installation|RESTART MANAGER: (Did|Success|Fail|Will)|Doing action: (EndRunningApp|KeepUserFiles|RemoveExistingProducts|PutUserFilesBack|PreselectJustForYou)|(EndRunningApp|KeepUserFiles|PutUserFilesBack).*(error|Return value)|Error 17|Product: .* -- |WIX_UPGRADE_DETECTED property|MainEngineThread is returning'
+
+# Another account of this machine, with a profile and settings of its own.
+function New-Account([string] $name, [switch] $Administrator) {
+  $password = 'T1!' + [guid]::NewGuid().ToString('N')
+  $script:credential = [pscredential]::new($name, (ConvertTo-SecureString $password -AsPlainText -Force))
+  New-LocalUser $name -Password $credential.Password | Out-Null
+  Add-LocalGroupMember Users $name -ErrorAction SilentlyContinue
+  if ($Administrator) { Add-LocalGroupMember Administrators $name }
+  Start-Process cmd.exe -ArgumentList '/c exit' -Credential $credential -LoadUserProfile -WorkingDirectory C:\Windows -Wait
+  $script:userFolder = "C:\Users\$name\AppData\Local\FluentTaskScheduler"
+  $script:newData = "C:\Users\$name\AppData\Local\TRGamer-tech\FluentTaskScheduler"
+  New-Item -ItemType Directory -Force $newData | Out-Null
+  Set-Content "$newData\settings.json" '{ "Theme": "Dark", "ReminderLeadMinutes": 17, "HasCompletedOnboarding": true, "LastSeenVersion": "V2.0.0" }'
+}
+function Start-AsAccount { Start-Process "$machineFolder\FluentTaskScheduler.exe" -Credential $credential -LoadUserProfile -UseNewEnvironment -WorkingDirectory $machineFolder }
+function Watch-Updater([int[]] $pauses, [string] $name) {
+  foreach ($pause in $pauses) { Start-Sleep $pause; "--- $pause seconds later"; & $Drive rights Update FluentTaskScheduler; & $Drive look "$name-$pause" Update }
+}
+$policies = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
 
 ''
 "=== $Way ($Arch)"
 $log = 'install-new'
 switch ($Way) {
-  # The published Setup of 2.0.0: where does it work, and where not?
-  'published-on-a-clean-machine-everyone' { Install (Get-Published) 'everyone' $log }
-  'published-on-a-clean-machine-just-me'  { Install (Get-Published) '' $log }
-  'published-over-just-me' {
-    Install (Get-Old) 'just-me-old' 'install-1.9.0'; Add-UserFiles; Show-State 'with 1.9.0'
-    Install (Get-Published) '' $log
-  }
-  'published-over-silent' {
-    Install (Get-Old) '' 'install-1.9.0'; Add-UserFiles; Show-State 'with 1.9.0'
-    Install (Get-Published) '' $log
-  }
-  # The completed one, over 1.9.0 that is running, as it does in the notification area.
-  'completed-over-everyone' {
-    Install (Get-Old) 'everyone-old' 'install-1.9.0'; Add-UserFiles; Start-Old $machineFolder; Show-State 'with 1.9.0'
-    Install (Get-Completed) 'everyone' $log
-  }
-  'completed-over-just-me' {
-    Install (Get-Old) 'just-me-old' 'install-1.9.0'; Add-UserFiles; Start-Old $userFolder; Show-State 'with 1.9.0'
-    Install (Get-Completed) '' $log
-  }
-  'completed-over-silent' {
-    Install (Get-Old) '' 'install-1.9.0'; Add-UserFiles; Show-State 'with 1.9.0'
-    Install (Get-Completed) '' $log
-  }
-  'completed-over-the-broken-one' {
-    Install (Get-Old) 'everyone-old' 'install-1.9.0'
-    Install (Get-Published) 'everyone' 'install-2.0.0'; Add-UserFiles; Show-State 'with the published 2.0.0 over 1.9.0'
-    Install (Get-Completed) 'everyone' $log
-  }
-  'completed-over-an-updated-one' {
-    Install (Get-Old) 'just-me-old' 'install-1.9.0'; Add-UserFiles
-    & $Drive start standard "$userFolder\FluentTaskScheduler.exe"
+  # The app of this branch as 1.9.5, for all users. An administrator with User Account Control on:
+  # this machine says yes to its question by itself.
+  'update-for-everyone-by-an-administrator' {
+    New-Account tester -Administrator
+    Install $Own 'everyone' $log
+    Start-AsAccount
     & $Drive wait 150 'prompt'
+    & $Drive rights FluentTaskScheduler
     & $Drive press PrimaryButton
-    Start-Sleep 40
-    Show-State 'with 1.9.0, updated to 2.0.0 from inside the app'
-    Install (Get-Completed) '' $log
+    Watch-Updater 2, 5 'after-restart-now'
+    & $Drive answer Update 'the-updaters-question' 'OK'
+    Watch-Updater 3, 10, 20 'after-the-answer'
+    & $Drive look 'the-app-afterwards'
   }
-  'completed-dialogs-over-everyone' {
-    Install (Get-Old) 'everyone-old' 'install-1.9.0'; Add-UserFiles; Start-Old $machineFolder; Show-State 'with 1.9.0'
+  # Somebody who is no administrator. First they say no to the updater, then Windows says no.
+  'update-for-everyone-refused' {
+    New-Account visitor
+    Set-ItemProperty $policies ConsentPromptBehaviorUser 0
+    Install $Own 'everyone' $log
+    Start-AsAccount
+    foreach ($answer in 'Cancel', 'OK') {
+      & $Drive wait 150 "prompt-$answer"
+      & $Drive press PrimaryButton
+      Watch-Updater 5 "question-$answer"
+      & $Drive answer Update "answer-$answer" $answer
+      Watch-Updater 3, 12 "after-$answer"
+      & $Drive look "the-app-after-$answer"
+    }
+  }
+  # A running 2.0.0, with its window hidden in the notification area.
+  'completed-over-a-running-2.0.0' {
+    Add-UserFiles
+    Install (Get-Published) 'everyone' 'install-2.0.0'
+    & $Drive start standard "$machineFolder\FluentTaskScheduler.exe"; Start-Sleep 12; & $Drive hide; Show-State 'with 2.0.0'
+    Install (Get-Completed) 'everyone' $log
+  }
+  'completed-dialogs-over-a-running-2.0.0' {
+    Add-UserFiles
+    Install (Get-Published) 'everyone' 'install-2.0.0'
+    & $Drive start standard "$machineFolder\FluentTaskScheduler.exe"; Start-Sleep 12; & $Drive hide; Show-State 'with 2.0.0'
     & $Drive setup (Get-Completed) $log
     Start-Sleep 8
     & $Drive look 'after-the-setup'
   }
-  'completed-dialogs-over-just-me' {
-    Install (Get-Old) 'just-me-old' 'install-1.9.0'; Add-UserFiles; Show-State 'with 1.9.0'
+  # 1.9.0 for all users, updated from inside as administrator, running, then the Setup.
+  'completed-dialogs-over-an-updated-one-for-everyone' {
+    Install (Get-Old) 'everyone-old' 'install-1.9.0'; Add-UserFiles
+    & $Drive start admin "$machineFolder\FluentTaskScheduler.exe"
+    & $Drive wait 150 'prompt'
+    & $Drive press PrimaryButton
+    Start-Sleep 40; Stop-App
+    & $Drive start standard "$machineFolder\FluentTaskScheduler.exe"; Start-Sleep 12; & $Drive hide; Show-State 'updated from inside to 2.0.0'
     & $Drive setup (Get-Completed) $log
     Start-Sleep 8
     & $Drive look 'after-the-setup'
   }
-  'completed-dialogs-over-just-me-for-all-users' {
-    Install (Get-Old) 'just-me-old' 'install-1.9.0'; Add-UserFiles; Show-State 'with 1.9.0'
-    & $Drive setup (Get-Completed) $log 'all users'
-    Start-Sleep 8
-    & $Drive look 'after-the-setup'
-  }
-  # The app of this branch, packed as 1.9.5: finds the published 2.0.0 without administrator rights.
-  'update-for-everyone' {
-    Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select-Object EnableLUA, ConsentPromptBehaviorAdmin, PromptOnSecureDesktop, FilterAdministratorToken | Format-List
-    Install $Own 'everyone' $log; Add-UserFiles
-    & $Drive start standard "$machineFolder\FluentTaskScheduler.exe"
-    & $Drive wait 150 'prompt'
-    Show-State 'with the prompt open'
-    & $Drive press PrimaryButton
-    foreach ($second in 3, 6, 12) { Start-Sleep $second; "--- $second seconds more"; & $Drive look "after-restart-now-$second" 'Update'; Get-Process FluentTaskScheduler, Update -ErrorAction SilentlyContinue | ForEach-Object { "  running: $($_.Id) $($_.Path)" } }
-    & $Drive answer 'Update' 'after-the-answer'
-    Start-Sleep 30
-    & $Drive look 'thirty-seconds-later' 'Update'
-    & $Drive look 'thirty-seconds-later-the-app'
+  # What comes after: this branch as 2.0.1 and as 2.0.2, both the way a release makes them.
+  'own-over-own' {
+    Add-UserFiles
+    Install $Own '' 'install-2.0.1'
+    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
+    Set-ItemProperty $run FluentTaskScheduler "`"$userFolder\current\FluentTaskScheduler.exe`""
+    & $Drive start standard "$userFolder\FluentTaskScheduler.exe"; Start-Sleep 12; & $Drive hide; Show-State 'with 2.0.1'
+    Install $OwnNewer '' $log
+    "starts with Windows: $((Get-ItemProperty $run).FluentTaskScheduler)"
+    Show-State 'with 2.0.2'
+    & $Drive start standard "$userFolder\FluentTaskScheduler.exe"; Start-Sleep 12; & $Drive look 'started-2.0.2'; & $Drive hide
+    $gone = Start-Process msiexec.exe -ArgumentList '/x', "`"$OwnNewer`"", '/qn', '/norestart', '/l*v', "`"$env:TRY_PICTURES\uninstall.log`"" -Wait -PassThru
+    "uninstalled while it was running -> exit code $($gone.ExitCode)"
   }
 }
 Get-MsiLines $log $interesting
@@ -199,8 +220,8 @@ Stop-App
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = $begun } -ErrorAction SilentlyContinue |
   Where-Object { $_.Message -like '*FluentTaskScheduler*' } | Select-Object -First 4 |
   ForEach-Object { "--- $($_.TimeCreated) $($_.ProviderName) $($_.Id)"; ($_.Message -split "`n" | Select-Object -First 14) -join "`n" }
-if ($Way -eq 'update-for-everyone') {
-  Get-Item "$machineFolder\velopack.log", "$env:LOCALAPPDATA\velopack\*.log", "$env:TEMP\velopack*.log", "$newData\*Log*.txt" -ErrorAction SilentlyContinue |
+if ($Way -like 'update-for-everyone*') {
+  Get-Item "$machineFolder\velopack.log", "$(Split-Path $userFolder)\velopack\*.log", "$(Split-Path $userFolder)\Temp\velopack*.log", "$newData\*Log*.txt" -ErrorAction SilentlyContinue |
     ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 120 }
 }
 exit 0

@@ -11,7 +11,9 @@ using FlaUI.UIA3;
 // drive wait <seconds> <name>                    waits for a dialog and reads it
 // drive press <button>                           presses a button of the dialog that is open
 // drive look <name> [process]                    reads what the app, or another program, shows
-// drive answer <process> <name>                  says yes to the question a program has open
+// drive answer <process> <name> <button>         presses a button of the question a program has open
+// drive hide                                     closes the app's window
+// drive rights <process>...                      who runs a program, and with which rights
 // drive setup <msi> <name> [choice]              goes through an installer: Next, Install, Finish; changes nothing but the choice
 var clock = Stopwatch.StartNew();
 using var automation = new UIA3Automation();
@@ -27,7 +29,9 @@ try
         case "wait": return ReadDialog(int.Parse(args[1]), args[2]) ? 0 : 3;
         case "press": Press(Require(args[1], 20)); Say($"pressed {args[1]}"); return 0;
         case "look": Look(args[1], args.Length > 2 ? args[2] : "FluentTaskScheduler"); return 0;
-        case "answer": Answer(args[1], args[2]); return 0;
+        case "answer": Answer(args[1], args[2], args[3]); return 0;
+        case "hide": foreach (AutomationElement window in WindowsOf("FluentTaskScheduler")) window.AsWindow().Close(); Thread.Sleep(1500); Say($"closed the window, {WindowsOf("FluentTaskScheduler").Length} left"); return 0;
+        case "rights": foreach (string process in args.Skip(1)) Launcher.ShowRights(process); return 0;
         case "setup": Setup(args[1], args[2], args.Length > 3 ? args[3] : null); return 0;
         default: throw new ArgumentException(args[0]);
     }
@@ -118,22 +122,19 @@ bool ReadDialog(int seconds, string name)
     return false;
 }
 
-// Says yes to the question a program has open: its first button, unless there is one that says so.
-void Answer(string process, string name)
+void Answer(string process, string name, string wanted)
 {
     foreach (AutomationElement window in WindowsOf(process))
     {
-        AutomationElement[] buttons = [.. window.FindAllDescendants(by => by.ByControlType(ControlType.Button)).Where(b => NameOf(b) is not ("Close" or "Minimize" or "Maximize" or ""))];
+        AutomationElement[] buttons = window.FindAllDescendants(by => by.ByControlType(ControlType.Button));
         Say($"\"{NameOf(window)}\": {string.Join(" | ", TextsOf(window)).ReplaceLineEndings(" ")}; buttons: {string.Join(", ", buttons.Select(NameOf))}");
-        AutomationElement? yes = buttons.FirstOrDefault(b => NameOf(b).Replace("&", "") is "Yes" or "OK" or "Continue" or "Install Update" or "Install" or "Update") ?? buttons.FirstOrDefault();
-        if (yes is null) continue;
-        Say($"-> {NameOf(yes)}");
-        Press(yes);
-        Thread.Sleep(4000);
         TakePicture(name);
+        if (buttons.FirstOrDefault(b => NameOf(b).Replace("&", "") == wanted) is not { } button) continue;
+        Press(button);
+        Say($"-> {wanted}");
         return;
     }
-    Say($"no window of {process} has a question open");
+    Say($"no window of {process} has a button {wanted}");
 }
 
 void Look(string name, string process)
@@ -144,6 +145,7 @@ void Look(string name, string process)
     {
         string[] texts = TextsOf(window);
         Console.WriteLine($"          \"{NameOf(window)}\", {texts.Length} texts, among them: {string.Join(" | ", texts.Take(25)).ReplaceLineEndings(" ")}");
+        if (process != "FluentTaskScheduler") Console.WriteLine($"          buttons: {string.Join(", ", window.FindAllDescendants(by => by.ByControlType(ControlType.Button)).Select(NameOf))}");
     }
     TakePicture(name);
 }
@@ -226,6 +228,23 @@ internal static class Launcher
         if (!CreateProcessAsUser(token, exe, $"\"{exe}\" {arguments}", 0, 0, false, 0, 0, Path.GetDirectoryName(exe)!, ref startup, out ProcessInformation process)) throw new Win32Exception();
         Console.WriteLine($"started without administrator rights: {exe} {arguments}, process {process.Id}");
     }
+
+    public static void ShowRights(string name)
+    {
+        foreach (Process process in Process.GetProcessesByName(name))
+        {
+            nint handle = OpenProcess(0x1000, false, process.Id);
+            if (handle == 0 || !OpenProcessToken(handle, 8, out nint token)) { Console.WriteLine($"  {name} {process.Id}: its rights cannot be read, error {Marshal.GetLastWin32Error()}"); continue; }
+            GetTokenInformation(token, 18, out int type, 4, out _);
+            GetTokenInformation(token, 20, out int elevated, 4, out _);
+            using var user = new System.Security.Principal.WindowsIdentity(token);
+            Console.WriteLine($"  {name} {process.Id}: {user.Name}, {(elevated != 0 ? "as administrator" : "without administrator rights")} (token type {type})");
+        }
+    }
+
+    [DllImport("kernel32", SetLastError = true)] private static extern nint OpenProcess(int access, bool inherit, int id);
+    [DllImport("advapi32", SetLastError = true)] private static extern bool OpenProcessToken(nint process, int access, out nint token);
+    [DllImport("advapi32", SetLastError = true)] private static extern bool GetTokenInformation(nint token, int information, out int value, int size, out int needed);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MandatoryLabel { public nint Sid; public int Attributes; }
