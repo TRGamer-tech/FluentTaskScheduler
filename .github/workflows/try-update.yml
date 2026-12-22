@@ -12,11 +12,17 @@ permissions:
 
 jobs:
   winget:
-    name: winget for ${{ matrix.for }}
+    name: ${{ matrix.do }} for ${{ matrix.for }} with the ${{ matrix.manifest }} manifest
     strategy:
       fail-fast: false
       matrix:
-        for: [everyone, me, nobody, nobody-machine]
+        for: [everyone, me]
+        do: [upgrade, install]
+        manifest: [new]
+        include:
+          - { for: nobody, do: install, manifest: new }
+          - { for: everyone, do: install, manifest: old }
+          - { for: everyone, do: upgrade, manifest: old }
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -29,4 +35,4 @@ jobs:
           run-id: 51020543605
           github-token: ${{ github.token }}
       - shell: pwsh
-        run: ./.github/try-update/packages.ps1 -For ${{ matrix.for }}
+        run: ./.github/try-update/packages.ps1 -For ${{ matrix.for }} -Do ${{ matrix.do }} -Manifest ${{ matrix.manifest }}

@@ -1,6 +1,7 @@
-# Temporary: winget with the new manifest, over an installed 1.9.0 and on a clean machine.
-param([string] $For)
+# Temporary: winget with a source that has the new manifest, over an installed 1.9.0.
+param([string] $For, [string] $Do, [string] $Manifest = 'new')
 $ErrorActionPreference = 'Continue'
+$id = 'TRGamer-tech.FluentTaskScheduler'
 
 function Show-State([string] $when) {
   "=== $when"
@@ -15,14 +16,13 @@ function Show-State([string] $when) {
   }
 }
 
-function Invoke-Winget([string[]] $arguments) {
-  ">>> winget $($arguments -join ' ')"
-  winget @arguments --accept-package-agreements --accept-source-agreements --disable-interactivity --verbose-logs |
-    Where-Object { $_.Trim() -and $_ -notmatch '^\s*[-\\|/]\s*$|KB /|MB /|\u2588|\u2592' }
+function Invoke-Winget {
+  ">>> winget $($args -join ' ')"
+  winget @args --disable-interactivity | Where-Object { $_.Trim() -and $_ -notmatch '^\s*[-\\|/]\s*$|KB /|MB /|\u2588|\u2592' }
   "<<< exit code $LASTEXITCODE"
 }
 
-if ($For -in 'everyone', 'me') {
+if ($For -ne 'nobody') {
   $old = "$env:RUNNER_TEMP\Setup-1.9.0.msi"
   Invoke-WebRequest https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V1.9.0/Setup-x64.msi -OutFile $old
   $properties = switch ($For) {
@@ -34,31 +34,29 @@ if ($For -in 'everyone', 'me') {
 }
 Show-State 'before'
 
-./packaging/Update-Manifests.ps1 -Version 2.0.1 -Downloads Dist
-$server = Start-Process python -ArgumentList '-m http.server 8123 --directory Dist' -PassThru
-Start-Sleep 3
-foreach ($file in Get-ChildItem packaging/winget -File) {
-  (Get-Content $file -Raw).Replace('https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.1/', 'http://localhost:8123/') | Set-Content $file -NoNewline
-}
+./packaging/Update-Manifests.ps1 -Version 2.0.1 -Downloads Dist | Out-Null
+python -m pip install --quiet pyyaml
+$openssl = (Get-Command openssl).Source
+& $openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext 'subjectAltName=DNS:localhost' -keyout "$env:RUNNER_TEMP\key.pem" -out "$env:RUNNER_TEMP\cert.pem" 2>$null
+Import-Certificate -FilePath "$env:RUNNER_TEMP\cert.pem" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+$files = Start-Process python -ArgumentList '-m http.server 8123 --directory Dist' -PassThru -NoNewWindow -RedirectStandardError "$env:RUNNER_TEMP\files.log"
+$source = Start-Process python -ArgumentList ".github/try-update/source.py packaging/winget $Manifest `"$env:RUNNER_TEMP\cert.pem`" `"$env:RUNNER_TEMP\key.pem`"" -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\source.log" -RedirectStandardError "$env:RUNNER_TEMP\source-errors.log"
+Start-Sleep 4
 
 winget --version
-winget settings --enable LocalManifestFiles
-winget validate --manifest packaging\winget
-$scope = if ($For -eq 'nobody-machine') { '--scope', 'machine' } else { @() }
-if ($For -in 'everyone', 'me') {
-  Invoke-Winget (@('upgrade', '--manifest', 'packaging\winget'))
-  Show-State 'after winget upgrade'
-}
-Invoke-Winget (@('install', '--manifest', 'packaging\winget') + $scope)
-Show-State 'after winget install'
-Invoke-Winget (@('upgrade', '--manifest', 'packaging\winget'))
-winget list FluentTaskScheduler --disable-interactivity | Where-Object { $_ -match 'Fluent' }
-'>>> winget uninstall'
-winget uninstall --manifest packaging\winget --disable-interactivity | Where-Object { $_.Trim() -and $_ -notmatch '^\s*[-\\|/]\s*$' }
-"<<< exit code $LASTEXITCODE"
+Invoke-Winget source add --name trial --arg https://localhost:8443/api --type Microsoft.Rest --accept-source-agreements
+Invoke-Winget upgrade --source trial
+Invoke-Winget $Do --id $id --exact --source trial --accept-package-agreements --accept-source-agreements --verbose-logs
+Show-State "after winget $Do"
+Invoke-Winget upgrade --source trial
+Invoke-Winget list --id $id --source trial
+Invoke-Winget uninstall --id $id --exact --source trial
 Show-State 'after winget uninstall'
-'--- its log'
+'--- what the source was asked'
+Get-Content "$env:RUNNER_TEMP\source.log" | Select-Object -First 25
+Get-Content "$env:RUNNER_TEMP\source-errors.log" | Select-Object -First 25
+'--- how winget chose'
 Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\WinGet-20*.log" -ErrorAction SilentlyContinue |
-  Sort-Object LastWriteTime | Get-Content | Select-String 'not applicable|Installer \[|Completed installer|MSI|msiexec|args|Scope|FAIL' | Select-Object -First 80 -ExpandProperty Line
-$server | Stop-Process -Force -ErrorAction SilentlyContinue
+  Sort-Object LastWriteTime | Get-Content | Select-String '\[CLI \] (Installer|Selected|Starting)|\[FAIL\]' | Select-Object -First 40 -ExpandProperty Line
+$files, $source | Stop-Process -Force -ErrorAction SilentlyContinue
 exit 0
