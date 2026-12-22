@@ -5,19 +5,23 @@ older version.
 
 .DESCRIPTION
 An MSI that replaces a version lets that one uninstall itself first and then installs its own
-files. As vpk packs it, three things go wrong with that:
+files. As vpk packs it, four things go wrong with that:
 
 - Windows Installer chooses the files to install while the older version is still there. It leaves
   out a file that the older version has with a higher version number, and then removes the older
-  one together with the older version. The Setup of 2.0.0, run over 1.9.0, lost
+  one together with the older version. The first Setup of 2.0.0, run over 1.9.0, lost
   Microsoft.WinUI.dll that way, and the app did not start. REINSTALLMODE=amus makes Windows
   Installer install every file, whatever it finds.
 - Uninstalling deletes %LOCALAPPDATA%\FluentTaskScheduler. Versions before 2.0 keep the settings
   and scripts there, and tasks created from those scripts run them from there for good. The
   helper, src/FluentTaskScheduler.SetupHelper, copies them to a safe place before the older
   version is removed and puts them back right after.
-- Version 2.0.0 does not let Windows Installer close it. While it runs in the notification area
-  its files stay in use, and Windows wants to be restarted. The helper asks it to end first.
+- The first builds of 2.0.0 do not let Windows Installer close them. While such an app runs in the
+  notification area its files stay in use, and Windows wants to be restarted. The helper asks it
+  to end first.
+- Only a lower version number counts as older. A build that takes the place of another one with
+  the same number would be installed next to that one, both in the same folder and each with an
+  uninstaller of its own. Here the same number counts as older too.
 
 And the dialog that asks whom to install for preselects "all users". With an installation for one
 user present, that would put a second one next to it, so then it preselects "just for you".
@@ -87,6 +91,20 @@ $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
 $readAndChange = 1
 $database = Invoke-Member $windowsInstaller 'OpenDatabase' 'InvokeMethod' @($Setup, $readAndChange)
 
+# The version that is searched for ends below this one. The columns are the key of the table and
+# cannot be changed, so the row makes way for one that ends with this version.
+$olderVersionFound = 'WIX_UPGRADE_DETECTED'
+$row = "``Upgrade`` WHERE ``ActionProperty`` = '$olderVersionFound'"
+$upgradeCode = Invoke-Sql "SELECT ``UpgradeCode`` FROM $row"
+$thisVersion = Invoke-Sql "SELECT ``VersionMax`` FROM $row"
+$language = Invoke-Sql "SELECT ``Language`` FROM $row"
+if (-not $upgradeCode -or -not $thisVersion) { throw "$Setup looks for older versions in another way than this script knows." }
+$migrateFeatures = 1     # msidbUpgradeAttributesMigrateFeatures, which the row had
+$includeMaximum = 512    # msidbUpgradeAttributesVersionMaxInclusive
+Invoke-Sql "DELETE FROM $row"
+Invoke-Sql 'INSERT INTO `Upgrade` (`UpgradeCode`, `VersionMax`, `Language`, `Attributes`, `ActionProperty`) VALUES (?, ?, ?, ?, ?)' @(
+    $upgradeCode, $thisVersion, $language, ($migrateFeatures + $includeMaximum), $olderVersionFound)
+
 # Every file is installed, whatever is there; registry values and shortcuts as by default.
 Invoke-Sql 'INSERT INTO `Property` (`Property`, `Value`) VALUES (?, ?)' @('REINSTALLMODE', 'amus')
 
@@ -103,7 +121,6 @@ if (-not ($validate -lt $remove -and $remove -lt $initialize -and $initialize - 
 $helperName = 'SetupHelper'
 $folder = '"[LocalAppDataFolder]FluentTaskScheduler"'
 $safePlace = '"[LocalAppDataFolder]TRGamer-tech\KeptBySetup"'
-$olderVersionFound = 'WIX_UPGRADE_DETECTED'
 $runProgram = 2          # msidbCustomActionTypeExe, stored in the MSI: a failure ends the installation
 $carryOnAnyway = 64      # msidbCustomActionTypeContinue: a failure does not
 
