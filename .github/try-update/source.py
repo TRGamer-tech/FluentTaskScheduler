@@ -1,6 +1,6 @@
 # Temporary: a winget REST source with one package, read from packaging/winget.
-import json, ssl, sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import json, socket, ssl, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import yaml
 
@@ -27,6 +27,8 @@ def matches(field, keyword):
     return False
 
 class Source(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def answer(self, data, **more):
         body = json.dumps({"Data": data, **more}).encode()
         self.send_response(200)
@@ -57,8 +59,18 @@ class Source(BaseHTTPRequestHandler):
 
     def log_message(self, *_): pass
 
-server = HTTPServer(("localhost", 8443), Source)
+class Server(ThreadingHTTPServer):
+    address_family = socket.AF_INET6  # "localhost" is ::1 first of all, and 127.0.0.1 after that
+    daemon_threads = True
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+    def get_request(self):  # the handshake is done by the connection's own thread
+        connection, address = self.socket.accept()
+        return context.wrap_socket(connection, server_side=True, do_handshake_on_connect=False), address
+
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(certificate, key)
-server.socket = context.wrap_socket(server.socket, server_side=True)
-server.serve_forever()
+Server(("::", 8443), Source).serve_forever()

@@ -48,7 +48,7 @@ Invoke-Winget source add --name trial --arg https://localhost:8443/api --type Mi
 Invoke-Winget upgrade --source trial
 Invoke-Winget $Do --id $id --exact --source trial --accept-package-agreements --accept-source-agreements --verbose-logs
 Show-State "after winget $Do"
-Invoke-Winget upgrade --source trial
+Invoke-Winget upgrade --id $id --exact --source trial
 Invoke-Winget list --id $id --source trial
 Invoke-Winget uninstall --id $id --exact --source trial
 Show-State 'after winget uninstall'
