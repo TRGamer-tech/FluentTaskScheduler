@@ -1,97 +1,64 @@
-name: Try the completed Setup
+name: Try the packages
 
-# Temporary: replaces an installed 1.9.0 with the Setup as published and with the completed one,
-# and lets an installation for all users update itself. Goes away again once the answers are in.
+# Temporary: winget and Chocolatey over an installed 1.9.0, and how often the app crashes when it
+# is ended during its start. With the files of a trial run of the release workflow.
 on:
   push:
     branches: [claude/intelligent-bohr-o0h672]
-    paths: ['.github/try-update/**', '.github/workflows/try-update.yml', 'packaging/Complete-Setup.ps1', 'src/FluentTaskScheduler.SetupHelper/**']
+    paths: ['.github/try-update/**', '.github/workflows/try-update.yml']
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  TRIAL: 51020543605
 
 jobs:
-  try:
-    name: ${{ matrix.way }} (${{ matrix.arch }})
+  packages:
+    name: ${{ matrix.tool }} for ${{ matrix.for }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [x64]
-        way:
-          - completed-dialogs-over-an-updated-one-for-everyone
-          - completed-dialogs-over-a-running-2.0.0
-    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
-    timeout-minutes: 25
-    env:
-      TRY_PICTURES: ${{ github.workspace }}\pictures
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      # Outside the repository, whose build settings are not meant for it.
-      - name: Build the button presser and the helper
-        shell: pwsh
-        run: |
-          Copy-Item .github/try-update $env:RUNNER_TEMP/drive -Recurse
-          dotnet build $env:RUNNER_TEMP/drive/Drive.csproj -c Release -o $env:RUNNER_TEMP/drive/out
-          dotnet build src/FluentTaskScheduler.SetupHelper -c Release -o $env:RUNNER_TEMP/helper
-          New-Item -ItemType Directory -Force $env:TRY_PICTURES | Out-Null
-          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
-
-      - name: Pack the app of this branch
-        if: startsWith(matrix.way, 'update-for-everyone') || matrix.way == 'own-over-own'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          dotnet tool install -g vpk --version 1.2.161
-          foreach ($version in $(if ('${{ matrix.way }}' -eq 'own-over-own') { '2.0.1', '2.0.2' } else { '1.9.5' })) {
-            dotnet publish src/FluentTaskScheduler -c Release -p:Platform=x64 "-p:Version=$version" -o "publish-$version"
-            vpk pack -u FluentTaskScheduler -v $version -c win-x64 -o "Releases-$version" -p "publish-$version" -e FluentTaskScheduler.exe --msi --instLocation Either --msiTopBanner Assets/MSI-Logo.bmp --msiDialogBackground Assets/MSI-Banner.bmp
-            ./packaging/Complete-Setup.ps1 -Setup "Releases-$version/FluentTaskScheduler-win-x64.msi" -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
-            Copy-Item "Releases-$version/FluentTaskScheduler-win-x64.msi" "$env:RUNNER_TEMP/Own-$version.msi"
-          }
-
-      - name: ${{ matrix.way }}
-        shell: pwsh
-        run: >
-          ./.github/try-update/try.ps1 -Arch ${{ matrix.arch }} -Way ${{ matrix.way }}
-          -Drive $env:RUNNER_TEMP/drive/out/Drive.exe
-          -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
-          -Own $env:RUNNER_TEMP\Own-${{ matrix.way == 'own-over-own' && '2.0.1' || '1.9.5' }}.msi
-          -OwnNewer $env:RUNNER_TEMP\Own-2.0.2.msi
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ${{ matrix.way }}-${{ matrix.arch }}
-          path: pictures/
-
-  # The new UI test against the published 2.0.0, which has the crash it is there for.
-  crash:
-    name: 2.0.0 ended during its start (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x64, arm64]
-    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+        tool: [winget, choco]
+        for: [everyone, me]
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/download-artifact@v8
         with:
-          dotnet-version: 10.0.x
-      - name: Three times five starts
-        shell: pwsh
+          pattern: Dist-*
+          path: Dist
+          merge-multiple: true
+          run-id: ${{ env.TRIAL }}
+          github-token: ${{ github.token }}
+      - shell: pwsh
+        run: ./.github/try-update/packages.ps1 -Tool ${{ matrix.tool }} -For ${{ matrix.for }}
+
+  starts:
+    name: ${{ matrix.build }} ended during its start, part ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [published, mine]
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        if: matrix.build == 'mine'
+        with:
+          name: Dist-x64
+          path: Dist
+          run-id: ${{ env.TRIAL }}
+          github-token: ${{ github.token }}
+      - shell: pwsh
         run: |
-          Invoke-WebRequest https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Portable-${{ matrix.arch }}.zip -OutFile $env:RUNNER_TEMP/portable.zip
-          Expand-Archive $env:RUNNER_TEMP/portable.zip $env:RUNNER_TEMP/portable
-          $env:FTS_APP_EXE = "$env:RUNNER_TEMP\portable\current\FluentTaskScheduler.exe"
-          dotnet build tests/FluentTaskScheduler.UITests -c Release
-          foreach ($round in 1..3) { dotnet test tests/FluentTaskScheduler.UITests -c Release --no-build --filter AskedToEndDuringItsStart }
-          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2 } -MaxEvents 60 -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -like '*FluentTaskScheduler*' } | ForEach-Object { "--- $($_.TimeCreated) $($_.ProviderName)"; ($_.Message -split "`n" | Select-Object -First 9) -join "`n" }
-          exit 0
+          if ('${{ matrix.build }}' -eq 'published') {
+            New-Item -ItemType Directory -Force Dist | Out-Null
+            Invoke-WebRequest https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Portable-x64.zip -OutFile Dist/Portable-x64.zip
+          }
+          Expand-Archive Dist/Portable-x64.zip $env:RUNNER_TEMP/portable
+          ./.github/try-update/starts.ps1 -Exe $env:RUNNER_TEMP\portable\current\FluentTaskScheduler.exe
