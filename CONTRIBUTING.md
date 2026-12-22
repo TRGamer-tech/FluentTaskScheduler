@@ -16,9 +16,10 @@ Before you submit a pull request or open an issue asking why the project will no
 |--------|------------------|
 | `src/FluentTaskScheduler.Core` | Everything that does not need a window: reading and writing tasks, history, snoozing, settings, the command line and the view models. No WinUI, so it builds and is tested anywhere. |
 | `src/FluentTaskScheduler` | The app: window, pages, dialogs, controls, and what talks to Windows on behalf of the UI (notification area icon, notifications, file dialogs). |
-| `tests/FluentTaskScheduler.Tests` | Tests of Core. Most are plain unit tests. Those that register tasks in the real Task Scheduler or read the event log are skipped where that is not possible. |
+| `src/FluentTaskScheduler.SetupHelper` | A small program inside the installer. When a newer version replaces an older one, it ends the running app and keeps the user's files safe while the older version uninstalls itself. It is built for .NET Framework 4.7.2, which every supported Windows has. |
+| `tests/FluentTaskScheduler.Tests` | Tests of Core and of the installer's helper. Most are plain unit tests. Those that register tasks in the real Task Scheduler or read the event log are skipped where that is not possible. |
 | `tests/FluentTaskScheduler.UITests` | Tests that start the built app and drive it through UI Automation. |
-| `packaging/` | Manifests for winget, Scoop and Chocolatey, and the script that writes a release into them. |
+| `packaging/` | Manifests for winget, Scoop and Chocolatey, the script that writes a release into them, and the script that completes the installer. |
 | `Assets/` | Images for the README, the installer and the package managers, and in `Assets/Source` the drawings the app's icon is made from. The app's own assets are in `src/FluentTaskScheduler/Assets`. |
 
 The app's icon exists in several files, and a new drawing has to reach all of them: `src/FluentTaskScheduler/Assets/AppIcon.ico` for the app, its window and the notification area, `Assets/AppIcon.png` for Chocolatey, `Assets/Logo.png` and `Assets/Logo-dark.png` for the README, and `Assets/MSI-Logo.bmp` and `Assets/MSI-Banner.bmp` for the installer. The notification area icon is drawn from the image that `AppIcon.ico` has of its size, so the file needs one for 16, 20, 24 and 32 pixels at least: the small icon at a display scaling of 100, 125, 150 and 200 %. The images of 16, 20 and 24 pixels are made from `Assets/Source/AppIcon-small.svg`, which leaves out the calendar's day cells that would only blur at that size; the larger images, and the icon in the other files, from `Assets/Source/AppIcon.svg`. The installer takes `MSI-Logo.bmp` at 493 by 58 pixels and `MSI-Banner.bmp` at 493 by 312, both as 24-bit bitmaps.
@@ -86,7 +87,8 @@ This project uses [Velopack](https://velopack.io/) for installers and auto-updat
 The workflow builds both architectures with that version and packs them. Before it makes the draft, it checks on fresh machines that:
 
 - **the installer works the way winget and Chocolatey run it.** The x64 MSI installs silently, the installed app answers `--list`, and uninstalling removes the app. The user's files in `%LOCALAPPDATA%\TRGamer-tech\FluentTaskScheduler` stay. An app that started with Windows no longer does after the uninstall, and does again after a reinstallation: that is how a newer installer replaces this one, and it shows that the app does its part when the installer starts it for a moment.
-- **an installed 1.9.0 gets to the new version.** Both update feeds name exactly the package that is attached, with its size and hashes. Then 1.9.0 is installed per user, with settings and a script where it keeps them, and the new package is applied the way its updater does it. The new app has to have the new version and answer `--list`, the files have to be in the new place and nothing of the installer with them, the script has to be in the old place as well (tasks created with 1.9.0 run it from there), and uninstalling has to leave the files in the new place.
+- **the installer can take the place of an older version.** That is what `winget upgrade`, Chocolatey and everyone with a downloaded MSI do. 1.9.0 and the latest release are installed for all users and for one user, on x64 and ARM64, and are left running while the new MSI is installed over them. Afterwards every file of the app has to be there, the app has to open its window, and the user's settings and scripts have to be in place.
+- **an installed 1.9.0 gets to the new version.** Both update feeds name exactly the package that is attached, with its size and hashes. Then 1.9.0 is installed, once for one user and once for all users, with settings and a script where it keeps them, and the new package is applied the way its updater does it. The new app has to have the new version and answer `--list`, Windows has to list that version as installed, the files have to be in the new place and nothing of the installer with them, the script has to be in the old place as well (tasks created with 1.9.0 run it from there), and uninstalling has to leave the files in the new place.
 
 Only if all of that works does it create the draft and attach the files.
 
@@ -105,14 +107,15 @@ The draft contains, and has to keep, exactly these files:
 
 Without the last two kinds, auto-update silently does nothing. The names matter too: the package managers and the README link to the installers and zips by name, and the updater looks for the other files under the names Velopack gave them.
 
-**One thing is left to try by hand after publishing.** An installed app only finds releases that are published and not marked as a pre-release, so no check before that can make 1.9.0 download anything. Install 1.9.0, let it find the update, and see it arrive. For the same reason, publish as a normal release: the updater passes over a pre-release.
+**One thing is left to try by hand after publishing.** An installed app only finds releases that are published and not marked as a pre-release, so no check before that can make an older version download anything. Install the version before this one, let it find the update, and see it arrive: once installed for you alone and once for all users, where Windows has to ask for administrator rights. For the same reason, publish as a normal release: the updater passes over a pre-release.
 
-What else the checks leave open: they install and update the x64 files only, and of the ARM64 files they compare the feed with its package. And they take the way of the app's own updater. Installing the new MSI over an older version, which is what winget and Chocolatey do for an upgrade, is not gone through.
+What else the checks leave open: the app's own way of updating is only tried with the x64 files. Of the ARM64 files the checks compare the feed with its package.
 
 To try the packaging out without releasing anything, start the workflow by hand and leave **draft** unticked. It runs the same checks and keeps the files as artifacts of the run.
 
-Two things the workflow settles that are easy to get wrong by hand:
+Three things the workflow settles that are easy to get wrong by hand:
 
+- It completes the installer after packing it, with `packaging/Complete-Setup.ps1`. The MSI as Velopack's command line tool leaves it loses files of the app and of the user when it replaces an older version. The script says how that comes about, and what it changes.
 - It pins the version of Velopack's command line tool (`VPK_VERSION` in the workflow). Change it together with the `Velopack` package the app references.
 - It builds both architectures on an x64 machine. The tools Velopack uses to build the MSI are x64 programs and do not start on ARM64.
 
