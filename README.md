@@ -366,9 +366,9 @@ the script. That old folder is still removed by an uninstall, so create such a t
 library to make it independent of it.
 
 2.0.0 was released more than once. The Setup MSI of the earlier builds, run over 1.9.0, could delete
-your settings and scripts and leave out files that the app needs to start. If yours does not start
-since then, run the current Setup MSI over it: it puts the missing files back. The settings and
-scripts it cannot bring back.
+your settings and scripts and leave out files that the app needs to start. If the app has not started
+since, run the current Setup MSI once more: it puts the missing files back. It cannot bring back
+settings and scripts that were deleted.
 
 Logging is on by default and can be switched off in the settings. What the app does goes to
 `App_Log.txt`. Its errors go to `Error_Log.txt` while the setting Separate log files is on (the
