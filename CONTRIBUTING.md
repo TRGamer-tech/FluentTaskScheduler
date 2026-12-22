@@ -158,19 +158,22 @@ Two things in the installer manifest look superfluous and are not:
 
 **Submission steps:**
 
-1. Validate locally:
+1. Validate locally. An older winget warns about the schema header, which does no harm.
 
    ```powershell
    winget validate packaging\winget\
    ```
 
-2. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) and copy the three files to:
+2. Submit the three files with Microsoft's tool. It asks you to sign in to GitHub, puts them into `manifests/t/TRGamer-tech/FluentTaskScheduler/<version>/` of your fork of [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) and opens the pull request:
 
-   ```
-   manifests/t/TRGamer-tech/FluentTaskScheduler/<version>/
+   ```powershell
+   winget install -e --id Microsoft.WingetCreate
+   wingetcreate submit --prtitle "New version: TRGamer-tech.FluentTaskScheduler version 2.X.X" "$PWD\packaging\winget"
    ```
 
-3. Open a Pull Request. Automated validation runs; once it passes a maintainer will merge it.
+   If it cannot synchronize your fork because of a merge conflict, the fork's `master` branch has commits of its own from an earlier submission. Check that no pull request of yours is open there, then choose **Sync fork** and **Discard commits** on the page of your fork and submit again.
+
+3. Automated validation runs on the pull request. Once it passes, a maintainer merges it.
 
 ---
 
@@ -190,7 +193,9 @@ Scoop uses the **portable zips** (no installer required).
 
 2. The published manifest lives in [ScoopInstaller/Extras](https://github.com/ScoopInstaller/Extras) as `bucket/fluenttaskscheduler.json`. Its `checkver` and `autoupdate` sections let the bucket pick up a new release by itself, with new URLs and hashes. Anything else that changes in the manifest here needs a pull request to that bucket.
 
-> **`bin` names the app in `current`, not the `FluentTaskScheduler.exe` at the top of the zip.** That one is Velopack's launcher: it starts the app and returns at once with its own exit code, so a command such as `FluentTaskScheduler --list` through the Scoop shim would not wait for the answer and would always report success. The shortcut keeps pointing at the launcher, which is the right thing to start the window with.
+3. Only if a published release was replaced under the same version number: the bucket goes by the number, so it keeps the hashes of the old files, and every installation fails. Open a bug report there with the title `fluenttaskscheduler@2.X.X: hash check failed`. A bot then compares the hashes and corrects them. For 2.0.0 that took a few minutes.
+
+> **`bin` names the app in `current`, not the `FluentTaskScheduler.exe` at the top of the zip.** That one is Velopack's launcher. Through it, the answer to a command such as `FluentTaskScheduler --list` comes mixed with the launcher's own log lines, and the exit code is 0 even when the command failed. The shortcut keeps pointing at the launcher, which is the right thing to start the window with.
 
 ---
 
@@ -207,7 +212,7 @@ The install script picks the x64 or the ARM64 installer itself, so it carries th
 
 **Submission steps:**
 
-1. Build and test the package locally:
+1. Build the package and test it locally. Leave out the test on a computer where you use the app yourself: the package upgrades the installation it finds there, and the cleanup then uninstalls it.
 
    ```powershell
    cd packaging\chocolatey
@@ -216,7 +221,7 @@ The install script picks the x64 or the ARM64 installer itself, so it carries th
    choco uninstall fluenttaskscheduler -y            # cleanup
    ```
 
-2. Submit to the [Chocolatey Community Repository](https://community.chocolatey.org/packages/upload):
+2. Submit to the [Chocolatey Community Repository](https://community.chocolatey.org/packages/upload). The API key is on [your account page](https://push.chocolatey.org/account):
 
    ```powershell
    choco push fluenttaskscheduler.<version>.nupkg --source https://push.chocolatey.org/ --api-key <YOUR_API_KEY>

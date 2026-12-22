@@ -274,8 +274,8 @@ runs the script, `Shift + F5` stops it and `Ctrl + S` saves it to the library.
 a window, so scripts can use it. In an installation for you alone that is
 `%LOCALAPPDATA%\FluentTaskScheduler\current\FluentTaskScheduler.exe`, in the portable ZIP
 `current\FluentTaskScheduler.exe`. The `FluentTaskScheduler.exe` one folder up, which the Start menu
-and the portable ZIP start, only launches the app: it returns at once and passes on neither the
-answer nor the exit code.
+and the portable ZIP start, only launches the app: it mixes log lines of its own into the answer, and
+its exit code is 0 even when the command failed.
 
 A task is named by its path, as `--list` shows it. The commands work whether or not the app is open.
 
