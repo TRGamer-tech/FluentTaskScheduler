@@ -5,7 +5,7 @@ namespace FluentTaskScheduler.SetupHelper;
 
 /// <summary>
 /// The app of the user who installs, if it is running. Windows Installer closes the programs whose
-/// files it replaces, but the first builds of 2.0.0 answer that by hiding their window, and their
+/// files it replaces, but earlier builds of 2.0.0 answer that by hiding their window, and their
 /// files stay in use.
 /// </summary>
 internal static class RunningApp

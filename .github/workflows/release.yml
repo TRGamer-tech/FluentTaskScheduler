@@ -310,9 +310,9 @@ jobs:
 
   # Installs the new version over an older one, as somebody with a download does, and winget and
   # Chocolatey for an upgrade. The older version uninstalls itself in the middle of that, and
-  # must take nothing with it: over 1.9.0, the first installer of 2.0.0 left two files out and
-  # deleted the user's settings and scripts. An app that lacks a file can still answer a command
-  # and fail to open its window, so here the window is waited for.
+  # must take nothing with it: over 1.9.0, the installer of an earlier build of 2.0.0 left two
+  # files out and deleted the user's settings and scripts. An app that lacks a file can still
+  # answer a command and fail to open its window, so here the window is waited for.
   verify-replacement:
     needs: package
     strategy:

@@ -55,14 +55,15 @@ that the app's updater reads.
 
 Both look for a new release each time the app starts, download it and ask whether to restart to
 install it. Settings, About has a button for the same check. If the app is installed for all users,
-Windows asks for administrator rights before the update is installed. Versions up to 2.0.0 cannot
-ask: installed for all users, they only find updates while the app runs as administrator.
+Windows asks for administrator rights before the update is installed. Versions before 2.0 and the
+earlier builds of 2.0.0 cannot ask: installed for all users, they only find updates while the app
+runs as administrator. Run the current Setup MSI once instead, and from then on the app can ask.
 
 ### winget
 ```
 winget install -e --id TRGamer-tech.FluentTaskScheduler
 ```
-This installs the app for you alone. Version 2.0.1 and later can also be installed for all users: add
+This installs the app for you alone. Version 2.0 and later can also be installed for all users: add
 `--scope machine`.
 
 ### Scoop
@@ -364,11 +365,10 @@ change such a script in the editor, the app changes that copy too, and it delete
 the script. That old folder is still removed by an uninstall, so create such a task anew from the
 library to make it independent of it.
 
-**Do not run the Setup MSI of 2.0.0 over an older version.** The old version uninstalls itself in
-the middle of that, and for most installations it takes your settings and scripts with it. Some
-files that the app needs can go missing as well, and then it does not start. The MSI of 2.0.1 and
-later prevents both, and run over an installation that broke this way it repairs the app. Updating
-from inside the app has always kept your files.
+2.0.0 was released more than once. The Setup MSI of the earlier builds, run over 1.9.0, could delete
+your settings and scripts and leave out files that the app needs to start. If yours does not start
+since then, run the current Setup MSI over it: it puts the missing files back. The settings and
+scripts it cannot bring back.
 
 Logging is on by default and can be switched off in the settings. What the app does goes to
 `App_Log.txt`. Its errors go to `Error_Log.txt` while the setting Separate log files is on (the

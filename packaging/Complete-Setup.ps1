@@ -9,14 +9,14 @@ files. As vpk packs it, four things go wrong with that:
 
 - Windows Installer chooses the files to install while the older version is still there. It leaves
   out a file that the older version has with a higher version number, and then removes the older
-  one together with the older version. The first Setup of 2.0.0, run over 1.9.0, lost
-  Microsoft.WinUI.dll that way, and the app did not start. REINSTALLMODE=amus makes Windows
-  Installer install every file, whatever it finds.
+  one together with the older version. The Setup of an earlier build of 2.0.0, run over 1.9.0,
+  lost Microsoft.WinUI.dll that way, and the app did not start. REINSTALLMODE=amus makes
+  Windows Installer install every file, whatever it finds.
 - Uninstalling deletes %LOCALAPPDATA%\FluentTaskScheduler. Versions before 2.0 keep the settings
   and scripts there, and tasks created from those scripts run them from there for good. The
   helper, src/FluentTaskScheduler.SetupHelper, copies them to a safe place before the older
   version is removed and puts them back right after.
-- The first builds of 2.0.0 do not let Windows Installer close them. While such an app runs in the
+- Earlier builds of 2.0.0 do not let Windows Installer close them. While such an app runs in the
   notification area its files stay in use, and Windows wants to be restarted. The helper asks it
   to end first.
 - Only a lower version number counts as older. A build that takes the place of another one with
