@@ -107,7 +107,7 @@ The draft contains, and has to keep, exactly these files:
 
 Without the last two kinds, auto-update silently does nothing. The names matter too: the package managers and the README link to the installers and zips by name, and the updater looks for the other files under the names Velopack gave them.
 
-**One thing is left to try by hand after publishing.** An installed app only finds releases that are published and not marked as a pre-release, so no check before that can make an older version download anything. Install the version before this one, let it find the update, and see it arrive: once installed for you alone and once for all users, where Windows has to ask for administrator rights. For the same reason, publish as a normal release: the updater passes over a pre-release.
+**One thing is left to try by hand after publishing.** An installed app only finds releases that are published and not marked as a pre-release, so no check before that can make an older version download anything. Install the version before this one, let it find the update, and see it arrive: once installed for you alone and once for all users, where Windows has to ask for administrator rights. (Versions before 2.0 and the earlier builds of 2.0.0 cannot ask. Installed for all users, they only find the update when you start them as administrator.) For the same reason, publish as a normal release: the updater passes over a pre-release.
 
 What else the checks leave open: the app's own way of updating is only tried with the x64 files. Of the ARM64 files the checks compare the feed with its package.
 

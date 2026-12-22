@@ -32,10 +32,18 @@ internal static class UserFiles
         foreach (FileSystemInfo entry in files) Copy(entry, Path.Combine(safePlace, entry.Name));
     }
 
-    /// <summary>Moves the files back to where they were. One that is there again by now stays as it is.</summary>
+    /// <summary>
+    /// Moves the files back to where they were. One that is there again by now stays as it is, and
+    /// one that cannot be brought back stays in the safe place for the next time.
+    /// </summary>
+    /// <exception cref="IOException">Not every file is back. All the others are.</exception>
     public static void PutBack(string safePlace, string folder)
     {
-        if (Directory.Exists(safePlace)) Move(new DirectoryInfo(safePlace), folder);
+        if (!Directory.Exists(safePlace)) return;
+
+        var failures = new List<Exception>();
+        Move(new DirectoryInfo(safePlace), folder, failures);
+        if (failures.Count > 0) throw new IOException($"Not every file could be brought back from {safePlace}.", failures[0].HResult);
     }
 
     private static void Copy(FileSystemInfo source, string target)
@@ -51,27 +59,43 @@ internal static class UserFiles
         }
     }
 
-    private static void Move(DirectoryInfo from, string to)
+    private static void Move(DirectoryInfo from, string to, List<Exception> failures)
     {
         Directory.CreateDirectory(to);
         foreach (FileSystemInfo entry in from.GetFileSystemInfos())
         {
             string target = Path.Combine(to, entry.Name);
-            if (entry is DirectoryInfo folder)
+            try
             {
-                Move(folder, target);
+                if (entry is DirectoryInfo folder) Move(folder, target, failures);
+                else if (!File.Exists(target)) MoveFile(entry.FullName, target);
+                else Discard(entry);
             }
-            else if (!File.Exists(target))
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                PastOtherUse(() => File.Move(entry.FullName, target));
-            }
-            else
-            {
-                entry.Attributes = FileAttributes.Normal;
-                entry.Delete();
+                failures.Add(ex);
             }
         }
-        from.Delete();
+        if (!from.EnumerateFileSystemInfos().Any()) from.Delete();
+    }
+
+    private static void MoveFile(string source, string target)
+    {
+        try
+        {
+            PastOtherUse(() => File.Move(source, target));
+        }
+        catch (IOException)
+        {
+            // A program that reads a file can keep it from being moved, but not from being copied.
+            File.Copy(source, target);
+        }
+    }
+
+    private static void Discard(FileSystemInfo file)
+    {
+        file.Attributes = FileAttributes.Normal;
+        file.Delete();
     }
 
     /// <summary>Another program, such as a virus scanner, can have a file open for a moment.</summary>

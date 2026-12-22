@@ -99,6 +99,45 @@ public sealed class SetupUserFilesTests : IDisposable
         Assert.False(Directory.Exists(SafePlace));
     }
 
+    [SkippableFact]
+    public void AFileThatAnotherProgramReads_ComesBackAllTheSame()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "only Windows keeps an open file from being moved");
+        Write(SafePlace, "Scripts/tidy.ps1", "mine");
+        Write(SafePlace, "settings.json", "mine");
+
+        using (new FileStream(Path.Combine(SafePlace, "Scripts", "tidy.ps1"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            UserFiles.PutBack(SafePlace, Folder);
+        }
+
+        Assert.Equal(["Scripts/tidy.ps1: mine", "settings.json: mine"], Content(Folder));
+
+        // The copy that could not be moved goes away with the next installation.
+        UserFiles.PutBack(SafePlace, Folder);
+        Assert.False(Directory.Exists(SafePlace));
+    }
+
+    [Fact]
+    public void AFileThatCannotComeBack_IsReported_StaysInTheSafePlace_AndDoesNotHoldUpTheOthers()
+    {
+        Write(SafePlace, "Scripts/tidy.ps1", "mine");
+        Write(SafePlace, "Scripts/zip.ps1", "mine");
+        Write(SafePlace, "settings.json", "mine");
+        string inTheWay = Path.Combine(Folder, "Scripts", "tidy.ps1");
+        Directory.CreateDirectory(inTheWay);
+
+        Assert.Throws<IOException>(() => UserFiles.PutBack(SafePlace, Folder));
+
+        Assert.Equal(["Scripts/zip.ps1: mine", "settings.json: mine"], Content(Folder));
+        Assert.Equal(["Scripts/tidy.ps1: mine"], Content(SafePlace));
+
+        Directory.Delete(inTheWay);
+        UserFiles.PutBack(SafePlace, Folder);
+        Assert.Equal(["Scripts/tidy.ps1: mine", "Scripts/zip.ps1: mine", "settings.json: mine"], Content(Folder));
+        Assert.False(Directory.Exists(SafePlace));
+    }
+
     [Fact]
     public void AReadOnlyFile_IsCarriedOverToo_AndDoesNotStandInTheWayOfTheNextTime()
     {

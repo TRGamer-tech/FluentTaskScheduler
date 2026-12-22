@@ -127,6 +127,8 @@ $carryOnAnyway = 64      # msidbCustomActionTypeContinue: a failure does not
 Invoke-Sql 'INSERT INTO `Binary` (`Name`, `Data`) VALUES (?, ?)' @($helperName, (Get-Item -LiteralPath $Helper))
 Add-Action 'EndRunningApp' ($runProgram + $carryOnAnyway) $helperName 'end FluentTaskScheduler'
 Add-Action 'KeepUserFiles' $runProgram $helperName "keep $folder $safePlace"
+# The older version is gone by then, so ending the installation would take the app from the user as
+# well. A file that could not be brought back stays in the safe place until the next Setup.
 Add-Action 'PutUserFilesBack' ($runProgram + $carryOnAnyway) $helperName "put-back $safePlace $folder"
 Invoke-Sql "UPDATE ``InstallExecuteSequence`` SET ``Sequence`` = $($validate + 2) WHERE ``Action`` = 'RemoveExistingProducts'"
 Add-ToSequence 'InstallExecuteSequence' 'EndRunningApp' $olderVersionFound ($validate - 1)
