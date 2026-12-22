@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Principal;
 
 namespace FluentTaskScheduler.SetupHelper;
@@ -12,28 +13,44 @@ internal static class RunningApp
     /// Asks the app to end and waits until it has. A version before 2.0 does not know the question,
     /// and Windows Installer can close it.
     /// </summary>
-    /// <param name="name">What the app's own class SingleInstance is called with.</param>
+    /// <param name="name">The name of the app's process, which its own class SingleInstance is called with as well.</param>
     /// <returns>False if the app is still running once <paramref name="patience"/> is over.</returns>
     public static bool End(string name, TimeSpan patience)
     {
-        name = $"{name}_{WindowsIdentity.GetCurrent().User}";
-        if (!EventWaitHandle.TryOpenExisting(name + "_Exit", out EventWaitHandle? exitRequested)) return true;
+        var waited = Stopwatch.StartNew();
+        string instance = $"{name}_{WindowsIdentity.GetCurrent().User}";
+        if (!EventWaitHandle.TryOpenExisting(instance + "_Exit", out EventWaitHandle? exitRequested)) return true;
         using (exitRequested) exitRequested.Set();
 
         // The app holds this for as long as it runs.
-        if (!Mutex.TryOpenExisting(name + "_Instance", out Mutex? running)) return true;
-        using (running)
+        if (Mutex.TryOpenExisting(instance + "_Instance", out Mutex? running))
         {
-            try
+            using (running)
             {
-                if (!running.WaitOne(patience)) return false;
+                try
+                {
+                    if (!running.WaitOne(patience)) return false;
+                }
+                catch (AbandonedMutexException)
+                {
+                    // It ended without letting go, which is ended all the same.
+                }
+                running.ReleaseMutex();
             }
-            catch (AbandonedMutexException)
-            {
-                // It ended without letting go, which is ended all the same.
-            }
-            running.ReleaseMutex();
-            return true;
         }
+
+        // It lets go a moment before its process is gone, and only then are its files free.
+        while (IsThere(name))
+        {
+            if (waited.Elapsed > patience) return false;
+            Thread.Sleep(50);
+        }
+        return true;
+    }
+
+    private static bool IsThere(string process)
+    {
+        using var self = Process.GetCurrentProcess();
+        return Process.GetProcessesByName(process).Any(other => other.SessionId == self.SessionId);
     }
 }
