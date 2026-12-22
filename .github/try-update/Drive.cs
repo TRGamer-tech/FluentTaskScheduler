@@ -10,8 +10,9 @@ using FlaUI.UIA3;
 // drive check <name>                             Settings, About, Check, and reads the dialog that comes up
 // drive wait <seconds> <name>                    waits for a dialog and reads it
 // drive press <button>                           presses a button of the dialog that is open
-// drive look <name>                              reads what the app shows
-// drive setup <msi> <name>                       goes through an installer, changing nothing: Next, Install, Finish
+// drive look <name> [process]                    reads what the app, or another program, shows
+// drive answer <process> <name>                  says yes to the question a program has open
+// drive setup <msi> <name> [choice]              goes through an installer: Next, Install, Finish; changes nothing but the choice
 var clock = Stopwatch.StartNew();
 using var automation = new UIA3Automation();
 string pictures = Environment.GetEnvironmentVariable("TRY_PICTURES") ?? ".";
@@ -25,8 +26,9 @@ try
         case "check": return Check(args[1]);
         case "wait": return ReadDialog(int.Parse(args[1]), args[2]) ? 0 : 3;
         case "press": Press(Require(args[1], 20)); Say($"pressed {args[1]}"); return 0;
-        case "look": Look(args[1]); return 0;
-        case "setup": Setup(args[1], args[2]); return 0;
+        case "look": Look(args[1], args.Length > 2 ? args[2] : "FluentTaskScheduler"); return 0;
+        case "answer": Answer(args[1], args[2]); return 0;
+        case "setup": Setup(args[1], args[2], args.Length > 3 ? args[3] : null); return 0;
         default: throw new ArgumentException(args[0]);
     }
 }
@@ -116,10 +118,28 @@ bool ReadDialog(int seconds, string name)
     return false;
 }
 
-void Look(string name)
+// Says yes to the question a program has open: its first button, unless there is one that says so.
+void Answer(string process, string name)
 {
-    AutomationElement[] windows = WindowsOf("FluentTaskScheduler");
-    Say($"{windows.Length} window(s) of the app");
+    foreach (AutomationElement window in WindowsOf(process))
+    {
+        AutomationElement[] buttons = [.. window.FindAllDescendants(by => by.ByControlType(ControlType.Button)).Where(b => NameOf(b) is not ("Close" or "Minimize" or "Maximize" or ""))];
+        Say($"\"{NameOf(window)}\": {string.Join(" | ", TextsOf(window)).ReplaceLineEndings(" ")}; buttons: {string.Join(", ", buttons.Select(NameOf))}");
+        AutomationElement? yes = buttons.FirstOrDefault(b => NameOf(b).Replace("&", "") is "Yes" or "OK" or "Continue" or "Install Update" or "Install" or "Update") ?? buttons.FirstOrDefault();
+        if (yes is null) continue;
+        Say($"-> {NameOf(yes)}");
+        Press(yes);
+        Thread.Sleep(4000);
+        TakePicture(name);
+        return;
+    }
+    Say($"no window of {process} has a question open");
+}
+
+void Look(string name, string process)
+{
+    AutomationElement[] windows = WindowsOf(process);
+    Say($"{windows.Length} window(s) of {process}");
     foreach (AutomationElement window in windows)
     {
         string[] texts = TextsOf(window);
@@ -128,7 +148,7 @@ void Look(string name)
     TakePicture(name);
 }
 
-void Setup(string msi, string name)
+void Setup(string msi, string name, string? choose)
 {
     using Process installer = Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{msi}\" /l*v \"{Path.Combine(pictures, name)}.log\"") { UseShellExecute = true })!;
     int page = 0;
@@ -147,6 +167,11 @@ void Setup(string msi, string name)
                 string shown = string.Join(" | ", TextsOf(window)).ReplaceLineEndings(" ");
                 if (next is null || shown == last) continue;
                 last = shown;
+                if (choose is not null && window.FindAllDescendants(by => by.ByControlType(ControlType.RadioButton)).FirstOrDefault(r => NameOf(r).Replace("&", "").Contains(choose)) is { } wanted)
+                {
+                    Say($"choosing {NameOf(wanted)}");
+                    wanted.AsRadioButton().IsChecked = true;
+                }
 
                 Say($"page \"{NameOf(window)}\": {shown}");
                 foreach (AutomationElement radio in window.FindAllDescendants(by => by.ByControlType(ControlType.RadioButton)))

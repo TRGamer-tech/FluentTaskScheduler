@@ -1,11 +1,11 @@
-name: Try the update from 1.9.0
+name: Try the completed Setup
 
-# Temporary: how an installed 1.9.0 gets to the published 2.0.0, one way per machine. Goes away
-# again once the answers are in.
+# Temporary: replaces an installed 1.9.0 with the Setup as published and with the completed one,
+# and lets an installation for all users update itself. Goes away again once the answers are in.
 on:
   push:
     branches: [claude/intelligent-bohr-o0h672]
-    paths: ['.github/try-update/**', '.github/workflows/try-update.yml']
+    paths: ['.github/try-update/**', '.github/workflows/try-update.yml', 'packaging/Complete-Setup.ps1', 'src/FluentTaskScheduler.SetupHelper/**']
 
 permissions:
   contents: read
@@ -18,19 +18,24 @@ jobs:
       matrix:
         arch: [x64]
         way:
-          - check-without-admin-rights
-          - prompt-as-admin
-          - prompt-just-me
-          - check-at-once-as-admin
-          - whats-new-as-admin
-          - setup-for-everyone
-          - setup-silent
-          - setup-dialogs
+          - published-on-a-clean-machine-everyone
+          - published-on-a-clean-machine-just-me
+          - published-over-just-me
+          - published-over-silent
+          - completed-over-everyone
+          - completed-over-just-me
+          - completed-over-silent
+          - completed-over-the-broken-one
+          - completed-over-an-updated-one
+          - completed-dialogs-over-everyone
+          - completed-dialogs-over-just-me
+          - completed-dialogs-over-just-me-for-all-users
+          - update-for-everyone
         include:
-          - { arch: arm64, way: prompt-as-admin }
-          - { arch: arm64, way: setup-for-everyone }
+          - { arch: arm64, way: completed-over-everyone }
+          - { arch: arm64, way: completed-over-just-me }
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       TRY_PICTURES: ${{ github.workspace }}\pictures
     steps:
@@ -41,17 +46,33 @@ jobs:
           dotnet-version: 10.0.x
 
       # Outside the repository, whose build settings are not meant for it.
-      - name: Build the button presser
+      - name: Build the button presser and the helper
         shell: pwsh
         run: |
           Copy-Item .github/try-update $env:RUNNER_TEMP/drive -Recurse
           dotnet build $env:RUNNER_TEMP/drive/Drive.csproj -c Release -o $env:RUNNER_TEMP/drive/out
+          dotnet build src/FluentTaskScheduler.SetupHelper -c Release -o $env:RUNNER_TEMP/helper
           New-Item -ItemType Directory -Force $env:TRY_PICTURES | Out-Null
           if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
 
+      - name: Pack the app of this branch as 1.9.5
+        if: matrix.way == 'update-for-everyone'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet tool install -g vpk --version 1.2.161
+          dotnet publish src/FluentTaskScheduler -c Release -p:Platform=x64 -p:Version=1.9.5 -o publish
+          vpk pack -u FluentTaskScheduler -v 1.9.5 -c win-x64 -o Releases -p publish -e FluentTaskScheduler.exe --msi --instLocation Either --msiTopBanner Assets/MSI-Logo.bmp --msiDialogBackground Assets/MSI-Banner.bmp
+          ./packaging/Complete-Setup.ps1 -Setup Releases/FluentTaskScheduler-win-x64.msi -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
+
       - name: ${{ matrix.way }}
         shell: pwsh
-        run: ./.github/try-update/try.ps1 -Arch ${{ matrix.arch }} -Way ${{ matrix.way }} -Drive $env:RUNNER_TEMP/drive/out/Drive.exe
+        run: >
+          ./.github/try-update/try.ps1 -Arch ${{ matrix.arch }} -Way ${{ matrix.way }}
+          -Drive $env:RUNNER_TEMP/drive/out/Drive.exe
+          -Helper $env:RUNNER_TEMP/helper/FluentTaskScheduler.SetupHelper.exe
+          -Own Releases\FluentTaskScheduler-win-x64.msi
 
       - uses: actions/upload-artifact@v7
         if: always()
