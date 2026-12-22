@@ -51,7 +51,7 @@ public sealed class SetupUserFilesTests : IDisposable
     [Fact]
     public void WhatTheInstallationHasInThatFolder_IsNotCarriedOver()
     {
-        foreach (string file in (string[])["current/FluentTaskScheduler.exe", "packages/a.nupkg", "Update.exe", "FluentTaskScheduler.exe", ".msi-installed", "velopack.log"])
+        foreach (string file in (string[])["current/FluentTaskScheduler.exe", "packages/a.nupkg", "Update.exe", "FluentTaskScheduler.exe", ".msi-installed", "velopack.log", UserFiles.UnfinishedCopy])
         {
             Write(Folder, file, "old version");
         }
@@ -117,6 +117,22 @@ public sealed class SetupUserFilesTests : IDisposable
         // The copy that could not be moved goes away with the next installation.
         UserFiles.PutBack(SafePlace, Folder);
         Assert.False(Directory.Exists(SafePlace));
+    }
+
+    [SkippableFact]
+    public void ACopyThatAKilledSetupLeftUnfinished_IsNotInTheWayOfTheNextOne()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "only Windows keeps an open file from being moved");
+        Write(SafePlace, "Scripts/tidy.ps1", "mine");
+        Write(Folder, UserFiles.UnfinishedCopy, "mi");
+        File.SetAttributes(Path.Combine(Folder, UserFiles.UnfinishedCopy), FileAttributes.ReadOnly);
+
+        using (new FileStream(Path.Combine(SafePlace, "Scripts", "tidy.ps1"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            UserFiles.PutBack(SafePlace, Folder);
+        }
+
+        Assert.Equal(["Scripts/tidy.ps1: mine"], Content(Folder));
     }
 
     [Fact]

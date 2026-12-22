@@ -2,6 +2,7 @@ using FluentTaskScheduler.History;
 using FluentTaskScheduler.Library;
 using FluentTaskScheduler.Logging;
 using FluentTaskScheduler.Settings;
+using FluentTaskScheduler.SetupHelper;
 using FluentTaskScheduler.Snoozing;
 using FluentTaskScheduler.Tests.Support;
 using Serilog;
@@ -205,9 +206,9 @@ public sealed class DataFolderMoveTests : IDisposable
     }
 
     [Fact]
-    public void WhatAnInterruptedSaveOrRunLeftBehind_IsDeletedInsteadOfMoved()
+    public void WhatAnInterruptedSaveRunOrSetupLeftBehind_IsDeletedInsteadOfMoved()
     {
-        Write(Old, ["settings.json.tmp", "snooze.json.tmp", "script-run-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.ps1", "script-run-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.ps1.tmp"], "half written");
+        Write(Old, ["settings.json.tmp", "snooze.json.tmp", "script-run-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.ps1", "script-run-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.ps1.tmp", UserFiles.UnfinishedCopy], "half written");
         Write(Old, "settings.json", "old");
 
         DataFolderMoveReport report = DataFolderMove.Run(Old, New);
