@@ -29,6 +29,9 @@
 
 ## [Unreleased]
 
+- While all windows are hidden in the notification area, the app asks Windows to run it
+  power-efficiently. Its priority stays the same, so reminders and completion actions are not held
+  up on a busy computer. (#43, suggested by Recent-Simple-5991)
 - Clicking a second folder in the tree no longer freezes the window. The tree's highlight is now put
   right after a click has been dealt with instead of in the middle of it, where each correction set
   off the next one. A UI test clicks through several folders. (#41, reported by Recent-Simple-5991)

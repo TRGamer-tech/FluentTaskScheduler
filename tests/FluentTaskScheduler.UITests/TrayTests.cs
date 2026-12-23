@@ -25,6 +25,21 @@ public class TrayTests
     }
 
     [Fact]
+    public void TheApp_SavesPower_OnlyWhileItsWindowIsHidden()
+    {
+        using var app = AppSession.Launch("tray-power");
+        Assert.False(app.SavesPower, "The app saves power although its window is showing.");
+
+        app.Window.Close();
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
+        Assert.True(AppSession.Eventually(() => app.SavesPower), "The app does not save power while its window is hidden.");
+
+        app.StartAgain();
+        Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "Starting the app again did not bring the window back.");
+        Assert.True(AppSession.Eventually(() => !app.SavesPower), "The app still saves power although its window is back.");
+    }
+
+    [Fact]
     public void WithoutTheIcon_ClosingTheWindowEndsTheApp()
     {
         using var app = AppSession.Launch("tray-off", AppSession.FirstRunDone(("EnableTrayIcon", false)));

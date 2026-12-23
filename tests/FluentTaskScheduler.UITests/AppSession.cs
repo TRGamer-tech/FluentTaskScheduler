@@ -459,6 +459,9 @@ public sealed class AppSession : IDisposable
 
     public bool HasExited => _app.HasExited;
 
+    /// <summary>Whether Windows was asked to run the app power-efficiently.</summary>
+    public bool SavesPower => PowerThrottling.IsOn(_app.ProcessId);
+
     /// <summary>The whole desktop, in the pixels window positions are given in.</summary>
     public System.Drawing.Rectangle Screen => _automation.GetDesktop().BoundingRectangle;
 
