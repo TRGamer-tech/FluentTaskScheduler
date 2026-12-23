@@ -58,6 +58,7 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
         window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
         _windows.Add(entry);
+        SavePowerWhileAllAreHidden();
         BuildShell(entry, ShellPage.StartPage);
         RestoreSize(window);
 
@@ -82,6 +83,7 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
         {
             _windows.Remove(entry);
             entry.Scope?.Dispose();
+            SavePowerWhileAllAreHidden();
         };
         window.Activate();
     }
@@ -110,9 +112,10 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
         foreach (Entry entry in _windows.ToList()) CloseForGood(entry);
     }
 
-    private static void Show(Entry entry)
+    private void Show(Entry entry)
     {
         entry.HiddenOrder = 0;
+        SavePowerWhileAllAreHidden();
         AppWindow window = entry.Window.AppWindow;
         window.Show();
         if (window.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
@@ -123,11 +126,15 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
     {
         entry.HiddenOrder = ++_hidden;
         entry.Window.AppWindow.Hide();
+        SavePowerWhileAllAreHidden();
 
         if (settings.Current.HasSeenTrayHint) return;
         notifier.HiddenToTray();
         settings.Update(current => current with { HasSeenTrayHint = true });
     }
+
+    // Without any window the app is about to end, and that need not take longer.
+    private void SavePowerWhileAllAreHidden() => PowerSaving.Set(_windows.Count > 0 && _windows.All(entry => entry.IsHidden));
 
     private static void CloseForGood(Entry entry)
     {

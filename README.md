@@ -227,9 +227,10 @@ ended and, where that helps, its last lines.
   and the tasks of Windows itself are left out.
 - Start with Windows, for your account.
 - Close to tray, on by default: closing the window hides it in the notification area, and the app
-  keeps running. Minimize to tray, off by default, does the same for minimizing. The icon shows how
-  many tasks are running and whether all tasks are snoozed. Its menu brings windows back, snoozes and
-  resumes all tasks, opens another window and ends the app.
+  keeps running, power-efficiently while no window is open. Minimize to tray, off by default, does
+  the same for minimizing. The icon shows how many tasks are running and whether all tasks are
+  snoozed. Its menu brings windows back, snoozes and resumes all tasks, opens another window and
+  ends the app.
 - Task pipelines, on by default: carry out completion actions.
 - Show hidden tasks, on by default.
 - Confirm before deleting, on by default.
