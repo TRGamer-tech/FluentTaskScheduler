@@ -106,7 +106,12 @@ public sealed class FakeSnoozeAlarms : ISnoozeAlarms
         Changes++;
         Setting?.Invoke();
         if (Fails is { } failure) throw failure;
-        Current = [.. wanted, .. Current.Where(set => wanted.All(alarm => alarm.Key != set.Key) && !set.Tasks.All(released.Contains))];
+        List<SnoozeAlarm> kept = [.. Current.Select(set => set with { Tasks = set.Tasks.Where(path => !released.Contains(path)).ToValueList() }).Where(set => set.Tasks.Count > 0)];
+        Current =
+        [
+            .. wanted.Select(alarm => kept.Find(set => set.Key == alarm.Key) is { } same ? alarm with { Tasks = alarm.Tasks.Union(same.Tasks).ToValueList() } : alarm),
+            .. kept.Where(set => wanted.All(alarm => alarm.Key != set.Key))
+        ];
     }
 }
 

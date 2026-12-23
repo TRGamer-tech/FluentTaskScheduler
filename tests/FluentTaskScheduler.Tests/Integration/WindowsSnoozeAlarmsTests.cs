@@ -147,8 +147,11 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
         Set(own, Alarm(InAYear, false, @"\A", @"\B"));
         Assert.Equal([@"\A|\B"], Listed(own));
 
-        own.Set([], new HashSet<string> { @"\A" });
-        Assert.Equal([@"\A|\B"], Listed(own));
+        // B is not released: it stays, also in an alarm that takes the place of the old one.
+        own.Set([Alarm(InAYear, false, @"\C")], new HashSet<string> { @"\A", @"\C" });
+        Assert.Equal([@"\C|\B"], Listed(own));
+        own.Set([], new HashSet<string> { @"\C" });
+        Assert.Equal([@"\B"], Listed(own));
 
         Set(own);
         Assert.Empty(Listed(own));

@@ -219,6 +219,39 @@ public sealed class SnoozeAlarmTests : SnoozeTestBase
         Assert.Equal([At(30, Backup)], Alarms.Current);
     }
 
+    [Fact]
+    public async Task IfTheRecordOfASnoozeIsLost_ANewOneWithTheSameEnd_KeepsWhatItsAlarmWasFor()
+    {
+        Store.Add(Backup).Add(Weekly);
+        var before = await StartedService();
+        await before.SnoozeTaskAsync(Backup, SnoozeEnd.AtRestart);
+        before.Dispose();
+        File.WriteAllText(StateFile, "{ damaged");
+
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Weekly, SnoozeEnd.AtRestart);
+        Assert.Equal([AtSignIn(Weekly, Backup)], Alarms.Current);
+
+        await snooze.ResumeTaskAsync(Weekly);
+        Assert.Equal([AtSignIn(Backup)], Alarms.Current);
+    }
+
+    /// <summary>The other task may be snoozed again by the time the alarm goes off.</summary>
+    [Fact]
+    public async Task AnAlarmThatStaysForOneTask_LosesTheOthers()
+    {
+        Store.Add(Backup).Add(Weekly);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(30));
+        await snooze.SnoozeTaskAsync(Weekly, After(30));
+        Store.Protected.Add(Backup);
+
+        AdvanceMinutes(30);
+
+        Assert.True(Store.IsEnabled(Weekly));
+        Assert.Equal([At(30, Backup)], Alarms.Current);
+    }
+
     /// <summary>An app that dies between the two leaves no alarm behind that ends the snooze too early.</summary>
     [Fact]
     public async Task ALaterEnd_IsWithWindows_BeforeItIsOnRecord()

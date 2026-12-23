@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using FluentTaskScheduler.Scheduling;
 using Microsoft.Win32.TaskScheduler;
 using ScheduledTask = Microsoft.Win32.TaskScheduler.Task;
@@ -19,7 +21,7 @@ namespace FluentTaskScheduler.Snoozing;
 /// An alarm set by the app as administrator runs as administrator too, since it has tasks to
 /// enable that need it. The lines call no cmdlet, so that no module is loaded for them.
 /// </remarks>
-public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
+public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
 {
     private const string FolderName = "FluentTaskScheduler Snooze";
 
@@ -49,13 +51,25 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
     }
 
     /// <summary>Whether a task is an alarm, of whichever user. The app shows these nowhere.</summary>
-    internal static bool Contains(string taskPath) => taskPath.StartsWith(FolderPath + "\\" + NameStart, StringComparison.OrdinalIgnoreCase);
+    internal static bool Contains(string taskPath) => AlarmPath().IsMatch(taskPath);
+
+    [GeneratedRegex(@"^\\FluentTaskScheduler Snooze\\EndSnooze-[0-9A-F]{12}-[^\\]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AlarmPath();
 
     /// <summary>Whether a folder is the one for the alarms and has nothing else in it, so that there is nothing to show.</summary>
-    internal static bool HasOnlyAlarms(TaskFolder folder) =>
-        string.Equals(folder.Path, FolderPath, StringComparison.OrdinalIgnoreCase)
-        && folder.SubFolders.Count == 0
-        && folder.Tasks.All(task => Contains(task.Path));
+    internal static bool HasOnlyAlarms(TaskFolder folder)
+    {
+        if (!string.Equals(folder.Path, FolderPath, StringComparison.OrdinalIgnoreCase)) return false;
+        try
+        {
+            return folder.SubFolders.Count == 0 && folder.Tasks.All(task => Contains(task.Path));
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException)
+        {
+            // An alarm that went off has just deleted the folder.
+            return true;
+        }
+    }
 
     public void Set(IReadOnlyList<SnoozeAlarm> wanted, IReadOnlySet<string> released)
     {
@@ -78,28 +92,51 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
             .Where(task => task.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
             .ToDictionary(task => task.Name, StringComparer.OrdinalIgnoreCase);
 
+        // An alarm only ever loses tasks that the app answers for and that no longer need it.
+        var covered = new HashSet<string>(released, StringComparer.OrdinalIgnoreCase);
+        IEnumerable<string> StillNeeded(ScheduledTask alarm) => TasksOf(alarm).Split(Separator).Where(path => path.Length > 0 && !covered.Contains(path));
+
         foreach (SnoozeAlarm alarm in wanted)
         {
             string name = Prefix + alarm.Key;
-            string tasks = string.Join(Separator, alarm.Tasks);
-            if (existing.Remove(name, out ScheduledTask? set) && set.Definition.RegistrationInfo.Documentation == tasks
-                && (set.Definition.Principal.RunLevel == TaskRunLevel.Highest || !IsElevated())) continue;
-            Try(() => Register(service, folder, name, alarm, tasks));
+            int failuresBefore = failures.Count;
+            Try(() =>
+            {
+                existing.Remove(name, out ScheduledTask? set);
+                string tasks = string.Join(Separator, set is null ? alarm.Tasks : alarm.Tasks.Union(StillNeeded(set), StringComparer.OrdinalIgnoreCase));
+                if (set is not null && TasksOf(set) == tasks && (set.Definition.Principal.RunLevel == TaskRunLevel.Highest || !IsElevated())) return;
+
+                set?.Stop(); // one that is going off would delete the new one, which has its name
+                Register(service, folder, name, alarm, tasks);
+            });
+            // Better the alarm from before, which may be too early, than none.
+            if (failures.Count > failuresBefore) covered.ExceptWith(alarm.Tasks);
         }
         // New ones first: there is no moment at which a snoozed task has no alarm.
         foreach ((string name, ScheduledTask old) in existing)
         {
             Try(() =>
             {
-                if (!(old.Definition.RegistrationInfo.Documentation ?? "").Split(Separator).All(released.Contains)) return;
+                string tasks = string.Join(Separator, StillNeeded(old));
+                if (tasks == TasksOf(old)) return;
+
                 old.Stop(); // one that is going off could enable a task that has just been snoozed again
-                folder.DeleteTask(name, exceptionOnNotExists: false);
+                if (tasks.Length == 0)
+                {
+                    folder.DeleteTask(name, exceptionOnNotExists: false);
+                    return;
+                }
+                TaskDefinition definition = old.Definition;
+                definition.RegistrationInfo.Documentation = tasks;
+                TaskRegistration.Register(folder, name, definition, TaskAccounts.CurrentUserName, password: null, TaskLogonType.InteractiveToken, TaskCreation.CreateOrUpdate);
             });
         }
 
         if (wanted.Count == 0 && folder.Tasks.Count == 0 && folder.SubFolders.Count == 0) Try(() => service.RootFolder.DeleteFolder(FolderName, exceptionOnNotExists: false));
         if (failures.Count > 0) throw new AggregateException("Not every alarm for the end of a snooze could be set or removed.", failures);
     }
+
+    private static string TasksOf(ScheduledTask alarm) => alarm.Definition.RegistrationInfo.Documentation ?? "";
 
     private static void Register(TaskService service, TaskFolder folder, string name, SnoozeAlarm alarm, string tasks)
     {

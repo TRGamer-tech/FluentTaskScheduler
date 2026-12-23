@@ -29,11 +29,11 @@ public sealed record SnoozeAlarm(DateTimeOffset? NotBefore, bool AtSignIn, Value
 public interface ISnoozeAlarms
 {
     /// <summary>
-    /// Makes Windows hold the alarms in <paramref name="wanted"/>, and takes back those set before
-    /// that are not among them.
+    /// Makes Windows hold the alarms in <paramref name="wanted"/>, and takes the released tasks out of
+    /// those set before; one that is left without a task goes.
     /// </summary>
     /// <param name="released">
-    /// The tasks that need no other alarm than the wanted ones. An alarm for any other task stays:
+    /// The tasks that need no other alarm than the wanted ones. Any other task keeps the one it has:
     /// the app knows nothing of it, as after its record was lost, or failed to enable it itself.
     /// </param>
     /// <exception cref="Exception">Windows refused a part of it; the rest is done all the same.</exception>
