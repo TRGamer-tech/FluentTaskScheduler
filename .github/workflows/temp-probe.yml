@@ -1,0 +1,21 @@
+name: Probe
+on:
+  push:
+    branches: ['claude/friendly-gates-lv7ga6']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - shell: powershell
+        run: |
+          $s = New-Object -ComObject Schedule.Service; $s.Connect(); $r = $s.GetFolder('\')
+          foreach ($n in 'No*such?name', 'nope', ('x' * 400), '', 'a/b') { try { $null = $r.GetTask($n).Name; "ok $n" } catch { '{0}: {1:X8} {2}' -f $n.Substring(0, [Math]::Min(12, $n.Length)), $_.Exception.GetBaseException().HResult, $_.Exception.GetBaseException().GetType().Name } }
+          foreach ($sddl in 'D:(D;;GW;;;WD)(A;;FA;;;WD)', 'D:(D;;0x2;;;WD)(A;;FA;;;WD)', 'D:(A;;FR;;;WD)(A;;SDWD;;;WD)') {
+            $null = schtasks /Create /TN FtsProbe /TR 'cmd.exe /c exit 0' /SC DAILY /ST 03:00 /F; $t = $r.GetTask('FtsProbe'); $t.Enabled = $false
+            try { $t.SetSecurityDescriptor($sddl, 0x10); $r.GetTask('FtsProbe').Enabled = $true; "$sddl enabled" } catch { '{0}: {1:X8} {2}' -f $sddl, $_.Exception.GetBaseException().HResult, $_.Exception.GetBaseException().GetType().Name }
+            try { $r.GetTask('FtsProbe').SetSecurityDescriptor('D:(A;;FA;;;WD)', 0); $r.DeleteTask('FtsProbe', 0) } catch { "cleanup: $_" }
+          }
+          exit 0
