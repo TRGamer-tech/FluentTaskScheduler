@@ -1,0 +1,34 @@
+name: Try the clicks on folders
+on:
+  push:
+    branches: ['claude/friendly-gates-lv7ga6']
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: x64, runner: windows-latest }
+          - { platform: ARM64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/FluentTaskScheduler -c Release -p:Platform=${{ matrix.platform }} -o publish
+      - shell: pwsh
+        run: if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
+      - env:
+          FTS_APP_EXE: ${{ github.workspace }}\publish\FluentTaskScheduler.exe
+          FTS_UI_ARTIFACTS: ${{ github.workspace }}\ui-artifacts
+          FTS_UI_CLOSE_COVERING_WINDOWS: 1
+        run: dotnet test tests/FluentTaskScheduler.UITests -c Release --filter "FullyQualifiedName~Folder" --logger "console;verbosity=detailed" --blame-hang-timeout 10m --blame-hang-dump-type none
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-${{ matrix.platform }}
+          path: ui-artifacts/
