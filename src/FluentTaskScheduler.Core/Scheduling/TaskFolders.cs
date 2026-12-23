@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using FluentTaskScheduler.Snoozing;
 using Microsoft.Win32.TaskScheduler;
 
 namespace FluentTaskScheduler.Scheduling;
@@ -215,7 +216,7 @@ public sealed class TaskFolders : ITaskFolders
             Serilog.Log.Warning(ex, "The sub-folders of {Folder} could not be listed", folder.Path);
             return;
         }
-        foreach (TaskFolder subFolder in subFolders) Collect(subFolder, paths);
+        foreach (TaskFolder subFolder in subFolders.Where(sub => !WindowsSnoozeAlarms.Contains(sub.Path))) Collect(subFolder, paths);
     }
 
     /// <summary>Copies everything in <paramref name="source"/> to <paramref name="target"/> and notes each task copied, with the folder its copy is in.</summary>

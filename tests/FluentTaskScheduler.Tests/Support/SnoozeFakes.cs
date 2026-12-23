@@ -86,6 +86,26 @@ public sealed class FakeWindowsSession : IWindowsSession
     public string Id { get; set; } = "session-1";
 }
 
+/// <summary>Holds the alarms a snooze service sets instead of giving them to Windows.</summary>
+public sealed class FakeSnoozeAlarms : ISnoozeAlarms
+{
+    /// <summary>The alarms as they were last set.</summary>
+    public IReadOnlyList<SnoozeAlarm> Current { get; private set; } = [];
+
+    /// <summary>How often they were set.</summary>
+    public int Changes { get; private set; }
+
+    /// <summary>When set, setting alarms fails with this.</summary>
+    public Exception? Fails { get; set; }
+
+    public void Set(IReadOnlyList<SnoozeAlarm> wanted)
+    {
+        Changes++;
+        if (Fails is { } failure) throw failure;
+        Current = wanted;
+    }
+}
+
 /// <summary>
 /// Fake time whose clock can be moved while the timers keep their pace: what happens when
 /// Windows corrects the time, or when the computer sleeps and the timers stand still.

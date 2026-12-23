@@ -37,7 +37,7 @@ public sealed class DashboardViewModelTests : IDisposable
               .Add(@"\Idle", enabled: false);
         _history.Events.AddRange(Evidence.Log.Select(TaskEvent.From).OfType<TaskEvent>());
         _settings = new SettingsStore(_folder.Paths, _time);
-        _snooze = new SnoozeService(_store, _settings, new RecordingNotifier(), new FakeWindowsSession(), _folder.Paths, _time);
+        _snooze = new SnoozeService(_store, _settings, new RecordingNotifier(), new FakeWindowsSession(), new FakeSnoozeAlarms(), _folder.Paths, _time);
         _dashboard = NewDashboard(new InlineUiThread());
     }
 

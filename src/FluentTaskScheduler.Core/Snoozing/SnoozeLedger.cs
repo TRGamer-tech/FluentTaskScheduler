@@ -62,6 +62,18 @@ internal sealed record SnoozeLedger
     public DateTimeOffset? NextEnd() => Tasks.Select(task => task.Window).Append(Global).Min(window => window?.Until);
 
     /// <summary>
+    /// What Windows has to do should the app not be there to end the snoozes: one alarm for each
+    /// moment at which tasks are due to be enabled. A task that two snoozes hold is due when the
+    /// later one is over.
+    /// </summary>
+    public ValueList<SnoozeAlarm> Alarms() => Tasks
+        .Select(task => (task.Path, Windows: new[] { task.Window, task.ByGlobal ? Global : null }.OfType<SnoozeWindow>().ToList()))
+        .Where(task => task.Windows.Count > 0)
+        .GroupBy(task => (NotBefore: task.Windows.Max(window => window.Until), AtSignIn: task.Windows.Any(window => window.Until is null)), task => task.Path)
+        .Select(due => new SnoozeAlarm(due.Key.NotBefore, due.Key.AtSignIn, due.ToValueList()))
+        .ToValueList();
+
+    /// <summary>
     /// Ends every window that has run out: a timed one by the clock, an "until restart" one when
     /// <paramref name="session"/> is no longer the session it was started in. Afterwards no task
     /// is held by a snooze of all tasks that is not there, whatever the file said.

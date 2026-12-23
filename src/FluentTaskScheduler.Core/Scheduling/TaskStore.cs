@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using FluentTaskScheduler.Snoozing;
 using Microsoft.Win32.TaskScheduler;
 using ScheduledTask = Microsoft.Win32.TaskScheduler.Task;
 
@@ -46,7 +47,7 @@ public sealed class TaskStore : ITaskStore
             return;
         }
 
-        foreach (var subFolder in subFolders) Collect(subFolder, rows);
+        foreach (var subFolder in subFolders.Where(sub => !WindowsSnoozeAlarms.Contains(sub.Path))) Collect(subFolder, rows);
     }
 
     public TaskRow? GetTask(string path)
@@ -75,7 +76,7 @@ public sealed class TaskStore : ITaskStore
     public int CountRunningTasks()
     {
         using var service = Open();
-        return service.GetRunningTasks(includeHidden: true).Select(instance => instance.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        return service.GetRunningTasks(includeHidden: true).Select(instance => instance.Path).Where(path => !WindowsSnoozeAlarms.Contains(path)).Distinct(StringComparer.OrdinalIgnoreCase).Count();
     }
 
     public TaskDraft Load(string path)

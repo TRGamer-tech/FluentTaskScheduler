@@ -36,6 +36,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     private readonly ISettingsStore _settings;
     private readonly INotifier _notifier;
     private readonly IWindowsSession _session;
+    private readonly ISnoozeAlarms _alarms;
     private readonly TimeProvider _time;
     private readonly SnoozeStateFile _file;
     private readonly ITimer _expiryTimer;
@@ -47,6 +48,9 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
     /// <summary>Read and written only by the transition that holds <see cref="_turn"/>.</summary>
     private SnoozeLedger _ledger;
+
+    /// <summary>The alarms Windows holds; null when that is not known. As with the ledger, only the running transition uses it.</summary>
+    private ValueList<SnoozeAlarm>? _setAlarms;
     private volatile SnoozeState _state;
 
     /// <summary>True while something in memory is not in the file yet.</summary>
@@ -57,12 +61,13 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// must happen before the settings are saved for the first time, because saving them drops
     /// the old snooze fields from settings.json.
     /// </summary>
-    public SnoozeService(ITaskStore store, ISettingsStore settings, INotifier notifier, IWindowsSession session, AppPaths paths, TimeProvider? time = null)
+    public SnoozeService(ITaskStore store, ISettingsStore settings, INotifier notifier, IWindowsSession session, ISnoozeAlarms alarms, AppPaths paths, TimeProvider? time = null)
     {
         _store = store;
         _settings = settings;
         _notifier = notifier;
         _session = session;
+        _alarms = alarms;
         _time = time ?? TimeProvider.System;
         _file = new SnoozeStateFile(paths.File(StateFileName));
 
@@ -311,7 +316,15 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
         var notDisabled = new Dictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
         bool tasksToChange = next.Tasks.Any(task => task.IsToDisable || task.IsToRestore);
         Publish(busy: tasksToChange);
-        if (!tasksToChange) return notDisabled;
+        if (!tasksToChange)
+        {
+            SetAlarms();
+            return notDisabled;
+        }
+
+        // Before the first task is disabled: whatever happens to the app from then on, Windows
+        // enables the tasks again.
+        if (next.Tasks.Any(task => task.IsToDisable)) SetAlarms();
 
         var tasks = new List<OwnedTask>(next.Tasks.Count);
         foreach (OwnedTask task in next.Tasks)
@@ -322,8 +335,29 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
         _ledger = next with { Tasks = tasks };
         TrySave(_ledger);
+        SetAlarms();
         Publish(busy: false);
         return notDisabled;
+    }
+
+    /// <summary>
+    /// Brings the alarms in Windows in line with the ledger. A snooze goes ahead without them: the
+    /// app then ends it while it runs, or at its next start.
+    /// </summary>
+    private void SetAlarms()
+    {
+        ValueList<SnoozeAlarm> wanted = _ledger.Alarms();
+        if (wanted == _setAlarms) return;
+        try
+        {
+            _alarms.Set(wanted);
+            _setAlarms = wanted;
+        }
+        catch (Exception ex)
+        {
+            _setAlarms = null; // tried again with the next change
+            Log.Warning(ex, "Windows could not be told of every snooze to end while the app is closed");
+        }
     }
 
     /// <returns>The task as it is on record now; null if it is not this app's to re-enable.</returns>

@@ -21,6 +21,7 @@ public abstract class SnoozeTestBase : IDisposable
     protected FakeTaskStore Store { get; } = new();
     protected RecordingNotifier Notifier { get; } = new();
     protected FakeWindowsSession Session { get; } = new();
+    protected FakeSnoozeAlarms Alarms { get; } = new();
 
     /// <summary>Created on first use, so that a test can put a settings file in place before it is read.</summary>
     protected SettingsStore Settings => _settings ??= new SettingsStore(Folder.Paths, Time);
@@ -41,7 +42,7 @@ public abstract class SnoozeTestBase : IDisposable
     protected SnoozeService NewService() => NewService(Folder, Store);
 
     protected SnoozeService NewService(TempFolder folder, FakeTaskStore store) =>
-        DisposedWithTheTest(new SnoozeService(store, Settings, Notifier, Session, folder.Paths, Time));
+        DisposedWithTheTest(new SnoozeService(store, Settings, Notifier, Session, Alarms, folder.Paths, Time));
 
     protected T DisposedWithTheTest<T>(T created) where T : IDisposable
     {

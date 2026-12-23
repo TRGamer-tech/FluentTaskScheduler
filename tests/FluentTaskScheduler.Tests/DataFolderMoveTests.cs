@@ -329,7 +329,7 @@ public sealed class DataFolderMoveTests : IDisposable
 
             new ScriptStore(paths, _temp.File("built-in.json")).Save(null, "Tidy up", "", "Remove-Item old.txt");
 
-            using (var snooze = new SnoozeService(new FakeTaskStore(), settings, new RecordingNotifier(), new FakeWindowsSession(), paths))
+            using (var snooze = new SnoozeService(new FakeTaskStore(), settings, new RecordingNotifier(), new FakeWindowsSession(), new FakeSnoozeAlarms(), paths))
             {
                 await snooze.SnoozeAllAsync(SnoozeEnd.After(TimeSpan.FromMinutes(30)));
             }
