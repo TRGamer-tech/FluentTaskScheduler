@@ -307,11 +307,12 @@ a snooze prevents counts as failed.
 This program is a windowed program as well, and shells do not always wait for those: PowerShell
 waits only when the output goes into a pipeline, and cmd only inside a batch file. Without waiting,
 the answer appears after the next prompt or not at all, and `$LASTEXITCODE` still holds the code of
-the command before. A variable alone is not enough either: `$tasks = & $fts --list` stays empty. In
-PowerShell, pass the output on:
+the command before. A variable or `>` alone is not enough either: `$tasks = & $fts --list` stays
+empty, and so does the file of `& $fts --list > tasks.json`. In PowerShell, pass the output on:
 
 ```powershell
 $tasks = & $fts --list | ConvertFrom-Json
+& $fts --list | Set-Content tasks.json
 & $fts --run "\Backups\Nightly" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "The task was not started." }
 ```
