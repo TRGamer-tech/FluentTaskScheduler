@@ -147,9 +147,7 @@ public static class Program
 
     private static int RunCommandLine(string[] args)
     {
-        // A windowed program has no console of its own, so it borrows the one it was started
-        // from. Output that is redirected to a file or a pipe goes there either way.
-        AttachConsole(ParentProcess);
+        BorrowConsole();
 
         // An exported history names its events. The names come from the app's resources, in English
         // like everything else the command line says, and are only opened when they are asked for.
@@ -164,9 +162,37 @@ public static class Program
         return exitCode;
     }
 
+    /// <summary>
+    /// A windowed program has no console of its own, so it borrows the one it was started from: to
+    /// answer there, and to answer in its code page, which is the one PowerShell reads a pipe in.
+    /// </summary>
+    private static void BorrowConsole()
+    {
+        // Windows turns the output to the console along the way, also when cmd has sent it to a file,
+        // a pipe or nul ("--list > tasks.json" in a batch file). It is put back to where it went.
+        nint output = GetStdHandle(StandardOutput);
+        bool wasSentSomewhere = GetFileType(output) != NoFile;
+        AttachConsole(ParentProcess);
+        if (wasSentSomewhere) SetStdHandle(StandardOutput, output);
+    }
+
     private const int ParentProcess = -1;
+    private const int StandardOutput = -11;
+    private const int NoFile = 0;
 
     [DllImport("kernel32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool AttachConsole(int processId);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint GetStdHandle(int which);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SetStdHandle(int which, nint handle);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int GetFileType(nint handle);
 }

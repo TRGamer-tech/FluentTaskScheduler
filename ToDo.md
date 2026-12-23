@@ -35,6 +35,9 @@
 - Clicking a second folder in the tree no longer freezes the window. The tree's highlight is now put
   right after a click has been dealt with instead of in the middle of it, where each correction set
   off the next one. A UI test clicks through several folders. (#41, reported by Recent-Simple-5991)
+- In a batch file, an answer of the command line goes where it is sent. `--list > tasks.json` left an
+  empty file, a pipe to another program got nothing, and `> nul` showed the answer all the same.
+- The README says how to save an answer in PowerShell, where `>` alone leaves an empty file.
 - When another program has one of your files open, the Setup copies the file back instead of moving
   it. A Setup that is killed during that copy no longer leaves half a file behind for good: the next
   start of the app deletes it, and so does Delete App Data.

@@ -169,36 +169,117 @@ public class CommandLineTests
     }
 
     /// <summary>
+    /// The way a batch file keeps an answer or passes it on. The app borrows the console it was
+    /// started from, and Windows turns its output to that console in doing so.
+    /// </summary>
+    [Fact]
+    public void InABatchFile_TheAnswerGoesWhereItIsSent_AndTheExitCodeIsThere()
+    {
+        using var tasks = new WindowsTasks();
+        tasks.CreateDaily("Täglich");
+        string folder = Path.Combine(Path.GetTempPath(), "FtsUiTests_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string script = Path.Combine(folder, "script.cmd"), list = Path.Combine(folder, "tasks.json");
+            string piped = Path.Combine(folder, "piped.txt"), log = Path.Combine(folder, "log.txt");
+            File.WriteAllLines(script,
+            [
+                "@echo off",
+                $"\"{AppSession.ExePath}\" --list > \"{list}\"",
+                "if not %ERRORLEVEL% == 0 exit /b 11",
+                $"\"{AppSession.ExePath}\" --help | find \"usage\" > \"{piped}\"",
+                $"echo Before> \"{log}\"",
+                $"\"{AppSession.ExePath}\" --run \\FtsUiTests_NoSuchTask >> \"{log}\"",
+                "exit /b %ERRORLEVEL%"
+            ]);
+
+            Assert.Equal(1, RunShell("cmd.exe", "/d", "/c", script));
+
+            Assert.True(new FileInfo(list).Length > 0, "The file the tasks were sent to is empty.");
+            using var json = JsonDocument.Parse(File.ReadAllBytes(list));
+            Assert.Contains(tasks.PathOf("Täglich"), json.RootElement.EnumerateArray().Select(task => task.GetProperty("Path").GetString()));
+            Assert.Contains("usage:", File.ReadAllText(piped));
+            Assert.Equal(["Before", @"Task not found: \FtsUiTests_NoSuchTask"], File.ReadAllLines(log));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// PowerShell reads what it is piped in the code page of its console. The app has to answer in
+    /// that one, and only knows it once it has borrowed the console.
+    /// </summary>
+    [Fact]
+    public void InPowerShell_AnAnswerThatIsPassedOn_KeepsItsUmlauts()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "FtsUiTests_" + Guid.NewGuid().ToString("N")[..8] + ".txt");
+        try
+        {
+            int exitCode = RunShell("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                $"& '{AppSession.ExePath}' --run '\\FtsUiTests_Täglich' | Set-Content -Encoding UTF8 '{file}'; exit $LASTEXITCODE");
+
+            Assert.Equal(1, exitCode);
+            Assert.Equal([@"Task not found: \FtsUiTests_Täglich"], File.ReadAllLines(file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>
     /// The app is a windowed program, and those have no console. Started from one, it has to
     /// borrow it, or its answer goes nowhere.
     /// </summary>
     [Fact]
-    public void StartedFromAConsole_TheAnswerAppearsThere()
+    public void StartedFromAConsole_TheAnswerAppearsThere() =>
+        ShownInAConsole($"\"{AppSession.ExePath}\" --help", text => text.Contains("--list") && text.Contains("Exit code:"));
+
+    /// <summary>"> nul" is how a script keeps a program quiet. The answer must not turn up in the console after all.</summary>
+    [Fact]
+    public void SentToNul_TheAnswerStaysAwayFromTheConsole()
+    {
+        // The exit code is only there once the app is done.
+        string text = ShownInAConsole(
+            $"\"{AppSession.ExePath}\" --frobnicate > nul & (if errorlevel 2 echo The app has answered.)",
+            text => text.Contains("The app has answered."));
+
+        Assert.DoesNotContain("usage:", text);
+    }
+
+    /// <summary>Runs a line of cmd in a console window, and returns what that shows as soon as it is <paramref name="complete"/>.</summary>
+    private static string ShownInAConsole(string line, Func<string, bool> complete)
     {
         string title = "FtsCli_" + Guid.NewGuid().ToString("N")[..8];
 
         // Started through the shell, so the console gets a window of its own: handed this
         // process's redirected output, it would write there instead. Which program shows that
         // window (the classic console host or Windows Terminal) is up to Windows.
-        using var console = Process.Start(new ProcessStartInfo(
-            "cmd.exe", $"/c \"title {title} & \"{AppSession.ExePath}\" --help & pause\"") { UseShellExecute = true })!;
+        using var console = Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"title {title} & {line} & pause\"") { UseShellExecute = true })!;
         using var automation = new UIA3Automation();
         try
         {
             string text = "";
-            bool shown = Retry.WhileFalse(() =>
-            {
-                text = ConsoleText(automation, title);
-                return text.Contains("--list") && text.Contains("Exit code:");
-            }, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Success;
+            bool isComplete = Retry.WhileFalse(() => complete(text = ConsoleText(automation, title)), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500)).Success;
 
-            Assert.True(shown, "The console showed: " + text);
+            Assert.True(isComplete, "The console showed: " + text);
+            return text;
         }
         finally
         {
             // Ending cmd closes the classic console; a terminal window may have to be closed itself.
             console.Kill(entireProcessTree: true);
-            ConsoleWindow(automation, title)?.Patterns.Window.PatternOrDefault?.Close();
+            try
+            {
+                ConsoleWindow(automation, title)?.Patterns.Window.PatternOrDefault?.Close();
+            }
+            catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // It was still there a moment ago, and has closed by itself since.
+            }
         }
     }
 
@@ -221,6 +302,18 @@ public class CommandLineTests
             }
         }
         return "";
+    }
+
+    /// <summary>Runs a shell with a console of its own that has no window, and returns its exit code.</summary>
+    private static int RunShell(string shell, params string[] arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo(shell, arguments) { UseShellExecute = false, CreateNoWindow = true })!;
+        if (!process.WaitForExit(TimeSpan.FromSeconds(60)))
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail($"{shell} did not come to an end.");
+        }
+        return process.ExitCode;
     }
 
     private static (int ExitCode, string Output) Run(params string[] arguments) => RunExe(AppSession.ExePath, arguments);
