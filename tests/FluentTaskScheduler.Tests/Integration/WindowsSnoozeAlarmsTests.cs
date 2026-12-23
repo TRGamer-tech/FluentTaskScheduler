@@ -86,7 +86,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
         using var sandbox = new SchedulerSandbox();
         ScheduledTask task = sandbox.Folder.RegisterTaskDefinition("Fine", SampleTasks.Simple(sandbox.Service));
         task.Enabled = false;
-        string impossible = sandbox.PathOf("No*such?name"); // refused for its name, which is not the same as not there
+        string impossible = sandbox.PathOf(new string('x', 400)); // refused for its length, which is not the same as not there
 
         Set(copy, Alarm(InAYear, false, task.Path, impossible));
         Assert.Single(Registered(sandbox.Service, copy)).Run();
