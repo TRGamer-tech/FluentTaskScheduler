@@ -29,6 +29,11 @@
 
 ## [Unreleased]
 
+- A snooze ends on time although the app is closed, and also after it was uninstalled. For every end of
+  a snooze, a hidden task in Windows enables the snoozed tasks and then deletes itself. The app shows
+  neither these tasks nor their folder, `\FluentTaskScheduler Snooze`. (#40, suggested by jame_581)
+- The entries of the navigation pane have colored icons. High contrast themes keep the plain ones.
+  (#45, suggested by thefpspower)
 - While all windows are hidden in the notification area, the app asks Windows to run it
   power-efficiently. Its priority stays the same, so reminders and completion actions are not held
   up on a busy computer. (#43, suggested by Recent-Simple-5991)

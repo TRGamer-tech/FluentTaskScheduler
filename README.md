@@ -187,8 +187,11 @@ records task history, it adds runs as they happen. `F5` reads everything again.
   ends. A task that is disabled already is left as it is.
 - A banner on the task list, a Snoozed badge and filter, the icon in the notification area and the
   dashboard show what is snoozed and which starts were refused.
-- The app ends a snooze while it runs, also from the notification area. A snooze that ran out while
-  the app was closed ends at the next start of the app.
+- The app ends a snooze while it runs, also from the notification area. For tasks it disabled, Windows
+  does so if the app is closed or was uninstalled: about a minute after the snooze ends, or after the
+  next sign-in if you are signed out or the computer is off by then. For that the app registers a
+  hidden task in the folder `\FluentTaskScheduler Snooze` of the Task Scheduler, which it does not
+  list, and which is deleted when the snooze is over.
 
 ### Quick actions
 Six maintenance commands, one click each: flush the DNS cache, clear the temp folder, restart
@@ -328,8 +331,9 @@ wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true
 ## When the app is closed
 
 The tasks run on their schedule whether or not the app is open. Completion actions, reminders,
-notifications, the end of a snooze and the execution history log need the app to run. By default,
-closing the window leaves the app running in the notification area.
+notifications and the execution history log need the app to run. By default, closing the window
+leaves the app running in the notification area. Tasks that a snooze disabled are enabled on time
+all the same.
 
 ## Administrator rights
 
@@ -356,8 +360,7 @@ your saved scripts fails once the script is gone. Deleting the folder by hand wh
 closed does the same for the files; the portable ZIP has no uninstaller, so that is how a portable
 copy is removed for good. If there is a folder `KeptBySetup` next to it, delete that one too: a
 Setup that was interrupted left some of your files in it, and the next one would bring them back.
-Tasks that are snoozed when the app is uninstalled stay disabled: resume them first, or enable them
-in the Task Scheduler of Windows.
+Tasks that are snoozed when the app is uninstalled are enabled by Windows when their snooze ends.
 
 Versions before 2.0 kept these files in `%LOCALAPPDATA%\FluentTaskScheduler`. For an installation
 for you alone that is also the folder of the app itself, and uninstalling removed it with
@@ -392,6 +395,8 @@ See [CONTRIBUTING](CONTRIBUTING.md).
 - [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) and [WinUI 3](https://learn.microsoft.com/windows/apps/winui/winui3/) (Windows App SDK)
 - [TaskScheduler Managed Wrapper](https://github.com/dahall/TaskScheduler) for the Task Scheduler
 - [Velopack](https://velopack.io/) for the installer and the updates
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) for the colored icons
+  of the navigation pane, under the MIT License
 - GitHub Actions builds the app for x64 and ARM64 (thanks, TalyNone), and runs the unit tests and UI
   tests that drive the built app.
 

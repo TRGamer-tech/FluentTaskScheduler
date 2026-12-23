@@ -6,7 +6,17 @@
     xmlns:l="using:FluentTaskScheduler.Localization"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals">
 
-    <Grid x:Name="Root" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- Which icons the entries of the pane have; see ShowPaneIcons. -->
+                <ResourceDictionary x:Key="Default"><x:String x:Key="PaneIcons">Colored</x:String></ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast"><x:String x:Key="PaneIcons">Plain</x:String></ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <Grid x:Name="Root" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Tag="{ThemeResource PaneIcons}">
         <VisualStateManager.VisualStateGroups>
             <!-- What is behind the navigation pane and the title bar. -->
             <VisualStateGroup x:Name="BackdropStates">
@@ -47,6 +57,7 @@
                 <controls:FolderTree x:Name="Folders" Visibility="{x:Bind NavView.IsPaneOpen, Mode=OneWay}" FolderChosen="Folders_FolderChosen"/>
             </NavigationView.PaneCustomContent>
 
+            <!-- The icons given here are the plain ones, for high contrast themes. -->
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Name="NavAdd" Icon="Add" SelectsOnInvoked="False"
                                     Content="{x:Bind l:Loc.Get('Main.Nav.NewTask')}"/>
