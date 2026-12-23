@@ -49,8 +49,14 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// <summary>Read and written only by the transition that holds <see cref="_turn"/>.</summary>
     private SnoozeLedger _ledger;
 
-    /// <summary>The alarms Windows holds; null when that is not known. As with the ledger, only the running transition uses it.</summary>
-    private ValueList<SnoozeAlarm>? _setAlarms;
+    /// <summary>
+    /// The alarms Windows holds, and the tasks that failed to be enabled at that time; null when that is
+    /// not known. As with the ledger, only the running transition uses it.
+    /// </summary>
+    private (ValueList<SnoozeAlarm> Wanted, ValueList<string> Failed)? _setAlarms;
+
+    /// <summary>Every task this run of the app has had on record: it answers for these, and for no others.</summary>
+    private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
     private volatile SnoozeState _state;
 
     /// <summary>True while something in memory is not in the file yet.</summary>
@@ -306,10 +312,28 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// <returns>The tasks that were to be disabled but still are enabled, with the error that prevented it.</returns>
     private Dictionary<string, Exception> Apply(SnoozeLedger next, bool mustBeRecorded)
     {
+        _known.UnionWith(next.Tasks.Select(task => task.Path));
         if (next != _ledger || _unsaved)
         {
-            if (mustBeRecorded) Save(next);
-            else TrySave(next);
+            if (mustBeRecorded)
+            {
+                // The alarms first: whatever happens to the app from then on, Windows enables the
+                // tasks again, and not at the end of a snooze that was extended.
+                SetAlarms(next);
+                try
+                {
+                    Save(next);
+                }
+                catch
+                {
+                    SetAlarms(_ledger);
+                    throw;
+                }
+            }
+            else
+            {
+                TrySave(next);
+            }
         }
         _ledger = next;
 
@@ -318,13 +342,9 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
         Publish(busy: tasksToChange);
         if (!tasksToChange)
         {
-            SetAlarms();
+            SetAlarms(next);
             return notDisabled;
         }
-
-        // Before the first task is disabled: whatever happens to the app from then on, Windows
-        // enables the tasks again.
-        if (next.Tasks.Any(task => task.IsToDisable)) SetAlarms();
 
         var tasks = new List<OwnedTask>(next.Tasks.Count);
         foreach (OwnedTask task in next.Tasks)
@@ -335,23 +355,24 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
         _ledger = next with { Tasks = tasks };
         TrySave(_ledger);
-        SetAlarms();
+        SetAlarms(_ledger);
         Publish(busy: false);
         return notDisabled;
     }
 
     /// <summary>
-    /// Brings the alarms in Windows in line with the ledger. A snooze goes ahead without them: the
-    /// app then ends it while it runs, or at its next start.
+    /// Brings the alarms in Windows in line with <paramref name="ledger"/>. A snooze goes ahead
+    /// without them: the app then ends it while it runs, or at its next start.
     /// </summary>
-    private void SetAlarms()
+    private void SetAlarms(SnoozeLedger ledger)
     {
-        ValueList<SnoozeAlarm> wanted = _ledger.Alarms();
-        if (wanted == _setAlarms) return;
+        ValueList<string> failed = ledger.Tasks.Where(task => task.FailedRestore is not null).Select(task => task.Path).ToValueList();
+        var state = (ledger.Alarms(), failed);
+        if (_setAlarms == state) return;
         try
         {
-            _alarms.Set(wanted);
-            _setAlarms = wanted;
+            _alarms.Set(state.Item1, _known.Except(failed, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            _setAlarms = state;
         }
         catch (Exception ex)
         {

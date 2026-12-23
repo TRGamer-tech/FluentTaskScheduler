@@ -29,7 +29,7 @@ public sealed class TaskStore : ITaskStore
     {
         try
         {
-            foreach (var task in folder.Tasks) rows.Add(TaskRowReader.Read(task));
+            foreach (var task in folder.Tasks.Where(task => !WindowsSnoozeAlarms.Contains(task.Path))) rows.Add(TaskRowReader.Read(task));
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException)
         {
@@ -47,7 +47,7 @@ public sealed class TaskStore : ITaskStore
             return;
         }
 
-        foreach (var subFolder in subFolders.Where(sub => !WindowsSnoozeAlarms.Contains(sub.Path))) Collect(subFolder, rows);
+        foreach (var subFolder in subFolders) Collect(subFolder, rows);
     }
 
     public TaskRow? GetTask(string path)

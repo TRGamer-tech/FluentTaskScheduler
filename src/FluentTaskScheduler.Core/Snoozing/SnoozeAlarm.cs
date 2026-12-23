@@ -28,7 +28,14 @@ public sealed record SnoozeAlarm(DateTimeOffset? NotBefore, bool AtSignIn, Value
 /// </summary>
 public interface ISnoozeAlarms
 {
-    /// <summary>Makes Windows hold exactly the alarms in <paramref name="wanted"/>, and none that this app set before.</summary>
+    /// <summary>
+    /// Makes Windows hold the alarms in <paramref name="wanted"/>, and takes back those set before
+    /// that are not among them.
+    /// </summary>
+    /// <param name="released">
+    /// The tasks that need no other alarm than the wanted ones. An alarm for any other task stays:
+    /// the app knows nothing of it, as after its record was lost, or failed to enable it itself.
+    /// </param>
     /// <exception cref="Exception">Windows refused a part of it; the rest is done all the same.</exception>
-    void Set(IReadOnlyList<SnoozeAlarm> wanted);
+    void Set(IReadOnlyList<SnoozeAlarm> wanted, IReadOnlySet<string> released);
 }

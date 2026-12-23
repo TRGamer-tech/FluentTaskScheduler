@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
@@ -13,7 +14,8 @@ namespace FluentTaskScheduler.Snoozing;
 /// <remarks>
 /// An alarm must work without any file of the app, so it runs a few lines of Windows PowerShell.
 /// They read the paths of the tasks to enable from the alarm itself, where they are not limited
-/// by the length of a command line, and delete the alarm once all of the tasks are enabled.
+/// by the length of a command line, and delete the alarm once all of the tasks are enabled. If
+/// some cannot be, the alarm stays for these alone and tries again at each sign-in.
 /// An alarm set by the app as administrator runs as administrator too, since it has tasks to
 /// enable that need it. The lines call no cmdlet, so that no module is loaded for them.
 /// </remarks>
@@ -21,8 +23,10 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
 {
     private const string FolderName = "FluentTaskScheduler Snooze";
 
-    /// <summary>Where the alarms are. Nothing in there is the user's, so the app shows neither the folder nor its tasks.</summary>
+    /// <summary>Where the alarms are.</summary>
     internal const string FolderPath = "\\" + FolderName;
+
+    private const string NameStart = "EndSnooze-";
 
     /// <summary>
     /// How long the app has to end a snooze itself. After the computer slept, it can take a minute
@@ -32,7 +36,8 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
 
     private const char Separator = '|'; // no path of a task can contain it
 
-    private readonly string _prefix;
+    /// <summary>What the names of this copy's alarms begin with.</summary>
+    internal string Prefix { get; }
 
     public WindowsSnoozeAlarms(AppPaths paths)
     {
@@ -40,13 +45,19 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
         // Each must leave the alarms of the others alone.
         using var identity = WindowsIdentity.GetCurrent();
         byte[] owner = SHA256.HashData(Encoding.UTF8.GetBytes($"{identity.User}|{Path.GetFullPath(paths.DataFolder).ToUpperInvariant()}"));
-        _prefix = $"EndSnooze-{Convert.ToHexString(owner)[..12]}-";
+        Prefix = $"{NameStart}{Convert.ToHexString(owner)[..12]}-";
     }
 
-    /// <summary>Whether a task is an alarm, of whichever user.</summary>
-    internal static bool Contains(string taskPath) => TaskPaths.IsWithin(taskPath, FolderPath);
+    /// <summary>Whether a task is an alarm, of whichever user. The app shows these nowhere.</summary>
+    internal static bool Contains(string taskPath) => taskPath.StartsWith(FolderPath + "\\" + NameStart, StringComparison.OrdinalIgnoreCase);
 
-    public void Set(IReadOnlyList<SnoozeAlarm> wanted)
+    /// <summary>Whether a folder is the one for the alarms and has nothing else in it, so that there is nothing to show.</summary>
+    internal static bool HasOnlyAlarms(TaskFolder folder) =>
+        string.Equals(folder.Path, FolderPath, StringComparison.OrdinalIgnoreCase)
+        && folder.SubFolders.Count == 0
+        && folder.Tasks.All(task => Contains(task.Path));
+
+    public void Set(IReadOnlyList<SnoozeAlarm> wanted, IReadOnlySet<string> released)
     {
         using var service = new TaskService();
         TaskFolder? folder = service.RootFolder.SubFolders.FirstOrDefault(sub => string.Equals(sub.Name, FolderName, StringComparison.OrdinalIgnoreCase));
@@ -64,20 +75,29 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
         }
 
         Dictionary<string, ScheduledTask> existing = folder.Tasks
-            .Where(task => task.Name.StartsWith(_prefix, StringComparison.OrdinalIgnoreCase))
+            .Where(task => task.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
             .ToDictionary(task => task.Name, StringComparer.OrdinalIgnoreCase);
 
         foreach (SnoozeAlarm alarm in wanted)
         {
-            string name = _prefix + alarm.Key;
+            string name = Prefix + alarm.Key;
             string tasks = string.Join(Separator, alarm.Tasks);
-            if (existing.Remove(name, out ScheduledTask? set) && set.Definition.RegistrationInfo.Documentation == tasks) continue;
+            if (existing.Remove(name, out ScheduledTask? set) && set.Definition.RegistrationInfo.Documentation == tasks
+                && (set.Definition.Principal.RunLevel == TaskRunLevel.Highest || !IsElevated())) continue;
             Try(() => Register(service, folder, name, alarm, tasks));
         }
         // New ones first: there is no moment at which a snoozed task has no alarm.
-        foreach (string name in existing.Keys) Try(() => folder.DeleteTask(name, exceptionOnNotExists: false));
+        foreach ((string name, ScheduledTask old) in existing)
+        {
+            Try(() =>
+            {
+                if (!(old.Definition.RegistrationInfo.Documentation ?? "").Split(Separator).All(released.Contains)) return;
+                old.Stop(); // one that is going off could enable a task that has just been snoozed again
+                folder.DeleteTask(name, exceptionOnNotExists: false);
+            });
+        }
 
-        if (wanted.Count == 0 && folder.Tasks.Count == 0) Try(() => service.RootFolder.DeleteFolder(FolderName, exceptionOnNotExists: false));
+        if (wanted.Count == 0 && folder.Tasks.Count == 0 && folder.SubFolders.Count == 0) Try(() => service.RootFolder.DeleteFolder(FolderName, exceptionOnNotExists: false));
         if (failures.Count > 0) throw new AggregateException("Not every alarm for the end of a snooze could be set or removed.", failures);
     }
 
@@ -92,12 +112,13 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
         if (!alarm.AtSignIn) definition.Triggers.Add(new TimeTrigger { StartBoundary = (alarm.NotBefore!.Value + HeadStart).UtcDateTime });
         // For a timed snooze as well: nothing runs for a user who is signed out when it ends.
         var signIn = new LogonTrigger { UserId = user, Delay = HeadStart };
-        if (alarm.NotBefore is { } moment) signIn.StartBoundary = moment.UtcDateTime;
+        // Where both are waited for, a sign-in that comes first counts: the script then leaves the rest to the clock.
+        if (!alarm.AtSignIn) signIn.StartBoundary = alarm.NotBefore!.Value.UtcDateTime;
         definition.Triggers.Add(signIn);
 
         definition.Actions.Add(new ExecAction(
             Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-            $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"{Script(name)}\""));
+            $"-NoProfile -NonInteractive -WindowStyle Hidden -Command \"{Script(name, alarm)}\""));
 
         definition.Principal.RunLevel = IsElevated() ? TaskRunLevel.Highest : TaskRunLevel.LUA;
         definition.Settings.Hidden = true;
@@ -111,20 +132,34 @@ public sealed class WindowsSnoozeAlarms : ISnoozeAlarms
     }
 
     /// <summary>
-    /// The lines an alarm runs. A task that is gone needs nothing any more; if another one cannot be
-    /// enabled, the alarm stays, and the next sign-in tries again. Without a double quote, which
-    /// would end the argument they are passed in.
+    /// The lines an alarm runs. A task that is gone needs nothing any more. They must not contain a
+    /// double quote, which would end the argument they are passed in.
     /// </summary>
-    internal static string Script(string alarmName) => string.Join(' ',
-        "$s = [Activator]::CreateInstance([Type]::GetTypeFromProgID('Schedule.Service')); $s.Connect();",
-        $"$f = $s.GetFolder('{FolderPath}'); $a = $f.GetTask('{alarmName}'); $failed = 0;",
-        $"foreach ($p in $a.Definition.RegistrationInfo.Documentation.Split('{Separator}')) {{",
-        @"$i = $p.LastIndexOf('\');",
-        "try { $s.GetFolder($p.Substring(0, [Math]::Max($i, 1))).GetTask($p.Substring($i + 1)).Enabled = $true }",
-        "catch { if ($_.Exception.GetBaseException().HResult -notin -2147024894, -2147024893) { $failed++ } } }", // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND
-        "if ($failed) { exit 1 }",
-        $"$f.DeleteTask('{alarmName}', 0);",
-        $@"try {{ $s.GetFolder('\').DeleteFolder('{FolderName}', 0) }} catch {{ }}"); // refused while it holds other alarms
+    internal static string Script(string alarmName, SnoozeAlarm alarm)
+    {
+        const string Update = "$null = $f.RegisterTaskDefinition($a.Name, $d, 4, $null, $null, 3);"; // TASK_UPDATE, TASK_LOGON_INTERACTIVE_TOKEN
+        static string Boundary(DateTimeOffset moment) => moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+        // Signed in, but too early: from now on this is a timed alarm like any other.
+        string onlySignedIn = alarm is { AtSignIn: true, NotBefore: { } moment }
+            ? $"if ([DateTimeOffset]::Now -lt [DateTimeOffset]::Parse('{Boundary(moment)}', [Globalization.CultureInfo]::InvariantCulture)) {{ "
+              + $"$d.Triggers.Item(1).StartBoundary = '{Boundary(moment)}'; $t = $d.Triggers.Create(1); $t.StartBoundary = '{Boundary(moment + HeadStart)}'; {Update} exit }}"
+            : "";
+
+        return string.Join(' ',
+            "$s = [Activator]::CreateInstance([Type]::GetTypeFromProgID('Schedule.Service')); $s.Connect();",
+            $"$f = $s.GetFolder('{FolderPath}'); $a = $f.GetTask('{alarmName}'); $d = $a.Definition; $left = @();",
+            onlySignedIn,
+            $"foreach ($p in $d.RegistrationInfo.Documentation.Split('{Separator}')) {{",
+            @"$i = $p.LastIndexOf('\');",
+            "try { $s.GetFolder($p.Substring(0, [Math]::Max($i, 1))).GetTask($p.Substring($i + 1)).Enabled = $true }",
+            "catch { if ($_.Exception.GetBaseException().HResult -notin -2147024894, -2147024893) { $left += $p } } }", // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND
+            $"if ($left.Count) {{ $d.RegistrationInfo.Documentation = $left -join '{Separator}';",
+            "for ($i = $d.Triggers.Count; $i -ge 1; $i--) { if ($d.Triggers.Item($i).Type -ne 9) { $d.Triggers.Remove($i) } }", // all but TASK_TRIGGER_LOGON
+            $"{Update} exit 1 }}",
+            $"$f.DeleteTask('{alarmName}', 0);",
+            $@"try {{ $s.GetFolder('\').DeleteFolder('{FolderName}', 0) }} catch {{ }}"); // refused while it holds anything else
+    }
 
     private static bool IsElevated()
     {

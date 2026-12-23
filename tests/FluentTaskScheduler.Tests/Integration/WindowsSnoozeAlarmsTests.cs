@@ -8,22 +8,49 @@ using ScheduledTask = Microsoft.Win32.TaskScheduler.Task;
 
 namespace FluentTaskScheduler.Tests.Integration;
 
-/// <summary>The alarms in the real Task Scheduler, run by it as they would be at the end of a snooze.</summary>
+/// <summary>
+/// The alarms in the real Task Scheduler, run by it as they would be at the end of a snooze. The app
+/// itself may have alarms of its own on the computer; these tests look past them.
+/// </summary>
 [Collection(SchedulerSandbox.Collection)]
 public sealed class WindowsSnoozeAlarmsTests : IDisposable
 {
     private static readonly DateTimeOffset InAYear = DateTimeOffset.UtcNow.AddYears(1);
 
-    private readonly TempFolder _data = new();
+    private readonly List<TempFolder> _data = [];
+    private readonly List<WindowsSnoozeAlarms> _copies = [];
+    private readonly HashSet<string> _tasks = new(StringComparer.OrdinalIgnoreCase);
 
     public void Dispose()
     {
-        if (OperatingSystem.IsWindows()) new WindowsSnoozeAlarms(_data.Paths).Set([]);
-        _data.Dispose();
+        foreach (WindowsSnoozeAlarms copy in _copies) copy.Set([], _tasks);
+        foreach (TempFolder folder in _data) folder.Dispose();
     }
 
-    private static List<ScheduledTask> Registered(TaskService service) =>
+    /// <summary>The alarms of a copy of the app with a data folder of its own. Skips the test where there is no Task Scheduler.</summary>
+    private WindowsSnoozeAlarms NewCopy()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "needs Task Scheduler");
+        _data.Add(new TempFolder());
+        _copies.Add(new WindowsSnoozeAlarms(_data[^1].Paths));
+        return _copies[^1];
+    }
+
+    private SnoozeAlarm Alarm(DateTimeOffset? notBefore, bool atSignIn, params string[] tasks)
+    {
+        _tasks.UnionWith(tasks);
+        return new SnoozeAlarm(notBefore, atSignIn, tasks.ToValueList());
+    }
+
+    private void Set(WindowsSnoozeAlarms copy, params SnoozeAlarm[] alarms) => copy.Set(alarms, _tasks);
+
+    private static List<ScheduledTask> AllRegistered(TaskService service) =>
         service.RootFolder.SubFolders.FirstOrDefault(folder => folder.Path == WindowsSnoozeAlarms.FolderPath)?.Tasks.ToList() ?? [];
+
+    private static List<ScheduledTask> Registered(TaskService service, WindowsSnoozeAlarms copy) =>
+        AllRegistered(service).Where(task => task.Name.StartsWith(copy.Prefix, StringComparison.Ordinal)).ToList();
+
+    private static string TasksOf(ScheduledTask alarm) => alarm.Definition.RegistrationInfo.Documentation;
 
     /// <summary>
     /// Names with everything that means something to PowerShell or XML. One of the tasks is gone by
@@ -32,7 +59,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
     [SkippableFact]
     public void AnAlarmThatGoesOff_EnablesItsTasks_AndIsGone()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "needs Task Scheduler");
+        var copy = NewCopy();
         using var sandbox = new SchedulerSandbox();
         TaskFolder inside = sandbox.Folder.CreateFolder("In & out");
         ScheduledTask[] tasks =
@@ -41,80 +68,123 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
             inside.RegisterTaskDefinition("Plain", SampleTasks.Simple(sandbox.Service))
         ];
         foreach (var task in tasks) task.Enabled = false;
-        string[] paths = [tasks[0].Path, sandbox.PathOf("Deleted meanwhile"), sandbox.PathOf(@"No folder\Task"), tasks[1].Path];
 
-        new WindowsSnoozeAlarms(_data.Paths).Set([new SnoozeAlarm(InAYear, AtSignIn: false, paths.ToValueList())]);
-        ScheduledTask alarm = Assert.Single(Registered(sandbox.Service));
-        alarm.Run();
+        Set(copy, Alarm(InAYear, false, tasks[0].Path, sandbox.PathOf("Deleted meanwhile"), sandbox.PathOf(@"No folder\Task"), tasks[1].Path));
+        Assert.Single(Registered(sandbox.Service, copy)).Run();
 
-        bool gone = Eventually(() => Registered(sandbox.Service).Count == 0);
-        Assert.True(gone, gone ? "" : $"The alarm is still there; its last result is {alarm.LastTaskResult}.");
+        Assert.True(Eventually(() => Registered(sandbox.Service, copy).Count == 0), "The alarm is still there.");
         Assert.All(tasks, task => Assert.True(sandbox.Service.GetTask(task.Path).Enabled, $"{task.Path} is still disabled."));
-        Assert.DoesNotContain(sandbox.Service.RootFolder.SubFolders, folder => folder.Path == WindowsSnoozeAlarms.FolderPath);
+        if (AllRegistered(sandbox.Service).Count == 0)
+            Assert.DoesNotContain(sandbox.Service.RootFolder.SubFolders, folder => folder.Path == WindowsSnoozeAlarms.FolderPath);
+    }
+
+    /// <summary>What it has enabled is the user's again: it must not enable that a second time.</summary>
+    [SkippableFact]
+    public void AnAlarmThatCannotEnableATask_StaysForThatOneAlone_AndWaitsForTheNextSignIn()
+    {
+        var copy = NewCopy();
+        using var sandbox = new SchedulerSandbox();
+        ScheduledTask task = sandbox.Folder.RegisterTaskDefinition("Fine", SampleTasks.Simple(sandbox.Service));
+        task.Enabled = false;
+        string impossible = sandbox.PathOf("No*such?name"); // refused for its name, which is not the same as not there
+
+        Set(copy, Alarm(InAYear, false, task.Path, impossible));
+        Assert.Single(Registered(sandbox.Service, copy)).Run();
+
+        Assert.True(Eventually(() => Registered(sandbox.Service, copy) is [var left] && TasksOf(left) == impossible), "The alarm does not stay for the task it could not enable.");
+        Assert.True(sandbox.Service.GetTask(task.Path).Enabled);
+        Assert.IsType<LogonTrigger>(Assert.Single(Assert.Single(Registered(sandbox.Service, copy)).Definition.Triggers));
     }
 
     [SkippableFact]
     public void AnAlarm_WaitsForItsMomentAndForASignIn_OrForASignInAlone()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "needs Task Scheduler");
+        var copy = NewCopy();
         using var service = new TaskService();
         var moment = new DateTimeOffset(2041, 5, 6, 12, 0, 0, TimeSpan.FromHours(2));
 
-        new WindowsSnoozeAlarms(_data.Paths).Set(
-        [
-            new SnoozeAlarm(moment, AtSignIn: false, new[] { @"\A" }.ToValueList()),
-            new SnoozeAlarm(null, AtSignIn: true, new[] { @"\B" }.ToValueList())
-        ]);
+        Set(copy, Alarm(moment, false, @"\A"), Alarm(null, true, @"\B"));
 
-        ScheduledTask timed = Assert.Single(Registered(service), task => task.Definition.RegistrationInfo.Documentation == @"\A");
-        // With an offset, so that the alarm does not move when the time zone of the computer changes.
-        string[] starts = [.. Regex.Matches(timed.Xml, "<StartBoundary>(.*?)</StartBoundary>").Select(match => match.Groups[1].Value)];
-        Assert.All(starts, start => Assert.Matches(@"(Z|[+-]\d\d:\d\d)$", start));
-        Assert.Equal([moment.AddMinutes(1), moment], starts.Select(start => DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)));
+        ScheduledTask timed = Assert.Single(Registered(service, copy), task => TasksOf(task) == @"\A");
+        AssertStarts(timed, moment.AddMinutes(1), moment);
         Assert.Equal([TaskTriggerType.Time, TaskTriggerType.Logon], timed.Definition.Triggers.Select(trigger => trigger.TriggerType));
 
-        ScheduledTask signIn = Assert.Single(Registered(service), task => task.Definition.RegistrationInfo.Documentation == @"\B");
+        ScheduledTask signIn = Assert.Single(Registered(service, copy), task => TasksOf(task) == @"\B");
         var logon = Assert.IsType<LogonTrigger>(Assert.Single(signIn.Definition.Triggers));
         Assert.False(string.IsNullOrEmpty(logon.UserId), "The sign-in of any user would end the snooze.");
-        Assert.All(Registered(service), task => Assert.True(task.Definition.Settings.Hidden));
+        Assert.All(Registered(service, copy), task => Assert.True(task.Definition.Settings.Hidden));
+    }
+
+    /// <summary>One snooze lasts until a sign-in, another one for the same task until a moment, and the sign-in comes first.</summary>
+    [SkippableFact]
+    public void AnAlarmForBoth_WaitsForItsMoment_OnceTheUserHasSignedIn()
+    {
+        var copy = NewCopy();
+        using var sandbox = new SchedulerSandbox();
+        ScheduledTask task = sandbox.Folder.RegisterTaskDefinition("Held twice", SampleTasks.Simple(sandbox.Service));
+        task.Enabled = false;
+        var moment = new DateTimeOffset(2041, 5, 6, 12, 0, 0, TimeSpan.FromHours(2));
+
+        Set(copy, Alarm(moment, true, task.Path));
+        ScheduledTask alarm = Assert.Single(Registered(sandbox.Service, copy));
+        Assert.IsType<LogonTrigger>(Assert.Single(alarm.Definition.Triggers));
+        alarm.Run(); // as the sign-in would
+
+        Assert.True(Eventually(() => Registered(sandbox.Service, copy) is [{ Definition.Triggers.Count: 2 }]), "The alarm does not wait for its moment after the sign-in.");
+        AssertStarts(Assert.Single(Registered(sandbox.Service, copy)), moment, moment.AddMinutes(1));
+        Assert.False(sandbox.Service.GetTask(task.Path).Enabled, "The sign-in alone ended the snooze.");
     }
 
     [SkippableFact]
-    public void SettingAlarms_ReplacesOnlyOnesOwn()
+    public void SettingAlarms_ReplacesOnlyOnesOwn_AndOnlyThoseOfTasksItAnswersFor()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "needs Task Scheduler");
+        WindowsSnoozeAlarms own = NewCopy(), other = NewCopy();
         using var service = new TaskService();
-        using var otherData = new TempFolder();
-        var own = new WindowsSnoozeAlarms(_data.Paths);
-        var other = new WindowsSnoozeAlarms(otherData.Paths);
-        SnoozeAlarm Alarm(params string[] tasks) => new(InAYear, AtSignIn: false, tasks.ToValueList());
-        string[] Listed() => [.. Registered(service).Select(task => task.Definition.RegistrationInfo.Documentation).Order(StringComparer.Ordinal)];
+        string[] Listed(WindowsSnoozeAlarms copy) => [.. Registered(service, copy).Select(TasksOf).Order(StringComparer.Ordinal)];
 
+        Set(other, Alarm(InAYear, false, @"\Of another"));
+        Set(own, Alarm(InAYear, false, @"\A"));
+        Set(own, Alarm(InAYear, false, @"\A", @"\B"));
+        Assert.Equal([@"\A|\B"], Listed(own));
+
+        own.Set([], new HashSet<string> { @"\A" });
+        Assert.Equal([@"\A|\B"], Listed(own));
+
+        Set(own);
+        Assert.Empty(Listed(own));
+        Assert.Equal([@"\Of another"], Listed(other));
+    }
+
+    [SkippableFact]
+    public void TheApp_ListsNoAlarms_ButWhateverElseIsInTheirFolder()
+    {
+        var copy = NewCopy();
+        using var service = new TaskService();
+        Set(copy, Alarm(InAYear, false, @"\A"));
+        bool folderIsListed = new TaskFolders().GetFolders().Contains(WindowsSnoozeAlarms.FolderPath);
+        Assert.Equal(AllRegistered(service).Any(task => !WindowsSnoozeAlarms.Contains(task.Path)), folderIsListed);
+        Assert.DoesNotContain(new TaskStore().GetTasks(), row => WindowsSnoozeAlarms.Contains(row.Path));
+
+        string name = "FtsTests_" + Guid.NewGuid().ToString("N")[..8], path = TaskPaths.Combine(WindowsSnoozeAlarms.FolderPath, name);
+        TaskFolder folder = service.GetFolder(WindowsSnoozeAlarms.FolderPath);
+        folder.RegisterTaskDefinition(name, SampleTasks.Simple(service));
         try
         {
-            other.Set([Alarm(@"\Of another")]);
-            own.Set([Alarm(@"\A")]);
-            own.Set([Alarm(@"\A", @"\B")]);
-            Assert.Equal([@"\A|\B", @"\Of another"], Listed());
-
-            own.Set([]);
-            Assert.Equal([@"\Of another"], Listed());
+            Assert.Contains(new TaskStore().GetTasks(), row => row.Path == path);
+            Assert.Contains(WindowsSnoozeAlarms.FolderPath, new TaskFolders().GetFolders());
         }
         finally
         {
-            other.Set([]);
+            folder.DeleteTask(name);
         }
-        Assert.DoesNotContain(service.RootFolder.SubFolders, folder => folder.Path == WindowsSnoozeAlarms.FolderPath);
     }
 
-    [SkippableFact]
-    public void TheApp_ListsNeitherTheAlarmsNorTheirFolder()
+    /// <summary>With an offset, so that the alarm does not move when the time zone of the computer changes.</summary>
+    private static void AssertStarts(ScheduledTask alarm, params DateTimeOffset[] expected)
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "needs Task Scheduler");
-        new WindowsSnoozeAlarms(_data.Paths).Set([new SnoozeAlarm(InAYear, AtSignIn: false, new[] { @"\A" }.ToValueList())]);
-
-        Assert.DoesNotContain(new TaskStore().GetTasks(), row => WindowsSnoozeAlarms.Contains(row.Path));
-        Assert.DoesNotContain(new TaskFolders().GetFolders(), WindowsSnoozeAlarms.Contains);
+        string[] starts = [.. Regex.Matches(alarm.Xml, "<StartBoundary>(.*?)</StartBoundary>").Select(match => match.Groups[1].Value)];
+        Assert.All(starts, start => Assert.Matches(@"(Z|[+-]\d\d:\d\d)$", start));
+        Assert.Equal(expected, starts.Select(start => DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)));
     }
 
     private static bool Eventually(Func<bool> condition)

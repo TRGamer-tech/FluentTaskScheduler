@@ -182,14 +182,67 @@ public sealed class SnoozeAlarmTests : SnoozeTestBase
         Assert.True(Store.IsEnabled(Backup));
     }
 
+    /// <summary>The app may lack the rights that the alarm has, or whatever failed is over by then.</summary>
+    [Fact]
+    public async Task IfTheAppCannotEnableATask_ItsAlarmStays_UntilTheAppCan()
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(30));
+        Store.Protected.Add(Backup);
+
+        AdvanceMinutes(30);
+        Assert.Equal(Backup, Assert.Single(snooze.State.PendingRestores).TaskPath);
+        Assert.Equal([At(30, Backup)], Alarms.Current);
+
+        Store.Protected.Clear();
+        await snooze.RetryRestoresAsync();
+        Assert.True(Store.IsEnabled(Backup));
+        Assert.Empty(Alarms.Current);
+    }
+
+    /// <summary>The alarm is then the only thing left that knows of the disabled task.</summary>
+    [Fact]
+    public async Task IfTheRecordOfASnoozeIsLost_ItsAlarmStays_NextToNewOnes()
+    {
+        Store.Add(Backup).Add(Weekly);
+        var before = await StartedService();
+        await before.SnoozeTaskAsync(Backup, After(30));
+        before.Dispose();
+        File.WriteAllText(StateFile, "{ damaged");
+
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Weekly, After(60));
+        Assert.Equal([At(60, Weekly), At(30, Backup)], Alarms.Current);
+
+        await snooze.ResumeTaskAsync(Weekly);
+        Assert.Equal([At(30, Backup)], Alarms.Current);
+    }
+
+    /// <summary>An app that dies between the two leaves no alarm behind that ends the snooze too early.</summary>
+    [Fact]
+    public async Task ALaterEnd_IsWithWindows_BeforeItIsOnRecord()
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(30));
+        string? onRecord = null;
+        Alarms.Setting = () => onRecord ??= File.ReadAllText(StateFile);
+
+        await snooze.SnoozeTaskAsync(Backup, After(90));
+
+        Assert.Contains("09:30:00", onRecord);
+        Assert.Equal([At(90, Backup)], Alarms.Current);
+    }
+
     /// <summary>The lines are passed in double quotes, on a command line that may not exceed 8191 characters everywhere.</summary>
     [Fact]
     public void WhatAnAlarmRuns_FitsOnItsCommandLine()
     {
-        string script = WindowsSnoozeAlarms.Script("EndSnooze-0123456789AB-SignIn-20260310T090000000Z");
+        string script = WindowsSnoozeAlarms.Script("EndSnooze-0123456789AB-SignIn-20260310T090000000Z", new SnoozeAlarm(Start, AtSignIn: true, [Backup]));
 
         Assert.DoesNotContain('"', script);
         Assert.DoesNotContain('\n', script);
-        Assert.InRange(script.Length, 1, 2000);
+        Assert.InRange(script.Length, 1, 4000);
     }
 }

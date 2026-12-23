@@ -209,14 +209,14 @@ public sealed class TaskFolders : ITaskFolders
         TaskFolder[] subFolders;
         try
         {
-            subFolders = folder.SubFolders.OrderBy(sub => sub.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            subFolders = folder.SubFolders.Where(sub => !WindowsSnoozeAlarms.HasOnlyAlarms(sub)).OrderBy(sub => sub.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
         {
             Serilog.Log.Warning(ex, "The sub-folders of {Folder} could not be listed", folder.Path);
             return;
         }
-        foreach (TaskFolder subFolder in subFolders.Where(sub => !WindowsSnoozeAlarms.Contains(sub.Path))) Collect(subFolder, paths);
+        foreach (TaskFolder subFolder in subFolders) Collect(subFolder, paths);
     }
 
     /// <summary>Copies everything in <paramref name="source"/> to <paramref name="target"/> and notes each task copied, with the folder its copy is in.</summary>

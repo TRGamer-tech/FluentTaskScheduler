@@ -98,11 +98,15 @@ public sealed class FakeSnoozeAlarms : ISnoozeAlarms
     /// <summary>When set, setting alarms fails with this.</summary>
     public Exception? Fails { get; set; }
 
-    public void Set(IReadOnlyList<SnoozeAlarm> wanted)
+    /// <summary>Called whenever alarms are about to be set.</summary>
+    public Action? Setting { get; set; }
+
+    public void Set(IReadOnlyList<SnoozeAlarm> wanted, IReadOnlySet<string> released)
     {
         Changes++;
+        Setting?.Invoke();
         if (Fails is { } failure) throw failure;
-        Current = wanted;
+        Current = [.. wanted, .. Current.Where(set => wanted.All(alarm => alarm.Key != set.Key) && !set.Tasks.All(released.Contains))];
     }
 }
 

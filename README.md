@@ -191,7 +191,8 @@ records task history, it adds runs as they happen. `F5` reads everything again.
   does so if the app is closed or was uninstalled: about a minute after the snooze ends, or after the
   next sign-in if you are signed out or the computer is off by then. For that the app registers a
   hidden task in the folder `\FluentTaskScheduler Snooze` of the Task Scheduler, which it does not
-  list, and which is deleted when the snooze is over.
+  list, and which is deleted when the snooze is over. Should Windows refuse that task, the log says so,
+  and the snooze ends at the next start of the app.
 
 ### Quick actions
 Six maintenance commands, one click each: flush the DNS cache, clear the temp folder, restart
@@ -361,7 +362,8 @@ your saved scripts fails once the script is gone. Deleting the folder by hand wh
 closed does the same for the files; the portable ZIP has no uninstaller, so that is how a portable
 copy is removed for good. If there is a folder `KeptBySetup` next to it, delete that one too: a
 Setup that was interrupted left some of your files in it, and the next one would bring them back.
-Tasks that are snoozed when the app is uninstalled are enabled by Windows when their snooze ends.
+Tasks that are snoozed when the app is uninstalled are enabled by Windows when their snooze ends. If
+one stays disabled, because Windows refused that to the app, enable it in the Task Scheduler of Windows.
 
 Versions before 2.0 kept these files in `%LOCALAPPDATA%\FluentTaskScheduler`. For an installation
 for you alone that is also the folder of the app itself, and uninstalling removed it with
