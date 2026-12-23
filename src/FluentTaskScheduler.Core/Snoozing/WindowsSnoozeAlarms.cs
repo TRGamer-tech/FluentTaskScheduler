@@ -96,7 +96,11 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
         var covered = new HashSet<string>(released, StringComparer.OrdinalIgnoreCase);
         IEnumerable<string> StillNeeded(ScheduledTask alarm) => TasksOf(alarm).Split(Separator).Where(path => path.Length > 0 && !covered.Contains(path));
 
-        foreach (SnoozeAlarm alarm in wanted)
+        bool LosesTasks(SnoozeAlarm alarm) =>
+            existing.TryGetValue(Prefix + alarm.Key, out ScheduledTask? set) && TasksOf(set).Split(Separator).Except(alarm.Tasks, StringComparer.OrdinalIgnoreCase).Any();
+
+        // Those that lose tasks last: a task is in its new alarm before the old one lets go of it.
+        foreach (SnoozeAlarm alarm in wanted.OrderBy(LosesTasks).ToList())
         {
             string name = Prefix + alarm.Key;
             int failuresBefore = failures.Count;
@@ -112,7 +116,6 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
             // Better the alarm from before, which may be too early, than none.
             if (failures.Count > failuresBefore) covered.ExceptWith(alarm.Tasks);
         }
-        // New ones first: there is no moment at which a snoozed task has no alarm.
         foreach ((string name, ScheduledTask old) in existing)
         {
             Try(() =>

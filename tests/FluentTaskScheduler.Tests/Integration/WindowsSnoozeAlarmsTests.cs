@@ -158,6 +158,19 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
         Assert.Equal([@"\Of another"], Listed(other));
     }
 
+    /// <summary>Its new alarm is due so late that there is no minute left after it, which is one way to be refused.</summary>
+    [SkippableFact]
+    public void ATaskWhoseNewAlarmIsRefused_KeepsTheOneItHas()
+    {
+        var copy = NewCopy();
+        using var service = new TaskService();
+        Set(copy, Alarm(InAYear, false, @"\A", @"\B"));
+
+        Assert.Throws<AggregateException>(() => Set(copy, Alarm(InAYear, false, @"\B"), Alarm(DateTimeOffset.MaxValue, false, @"\A")));
+
+        Assert.Equal([@"\A", @"\B"], TasksOf(Assert.Single(Registered(service, copy))).Split('|').Order(StringComparer.Ordinal));
+    }
+
     [SkippableFact]
     public void TheApp_ListsNoAlarms_ButWhateverElseIsInTheirFolder()
     {
