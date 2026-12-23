@@ -331,6 +331,48 @@ public sealed class TaskTests : IDisposable
             "The folder is still in the tree after deleting it.");
     }
 
+    /// <summary>
+    /// Goes through folders with the mouse, as a user does: one, another, the same once more, and
+    /// back to the first, directly and by way of all tasks. In 2.0.0 the window froze on the
+    /// second click.
+    /// </summary>
+    [Fact]
+    public void FoldersClickedOneAfterAnother_AreShown_AndTheWindowKeepsAnswering()
+    {
+        using var other = new WindowsTasks();
+        _windows.CreateDaily("In the first folder");
+        other.CreateDaily("In the second folder");
+        using var app = AppSession.Launch("folders-clicked");
+
+        ClickAndExpect(_windows, "In the first folder");
+        app.Snapshot("first");
+        ClickAndExpect(other, "In the second folder");
+        app.Snapshot("second");
+        ClickAndExpect(other, "In the second folder");
+        ClickAndExpect(_windows, "In the first folder");
+
+        app.Require("NavAllTasks").Press();
+        Assert.True(AppSession.Eventually(() => RowsIn(app) > 1), "The list does not show the tasks of all folders.");
+        ClickAndExpect(other, "In the second folder");
+        app.Snapshot("after-all-tasks");
+
+        void ClickAndExpect(WindowsTasks folder, string task)
+        {
+            string name = folder.Folder.TrimStart('\\');
+            AutomationElement FolderInTree() =>
+                app.Find(element => element.ControlType == ControlType.TreeItem && element.Name == name, 20000)
+                ?? throw new InvalidOperationException($"'{name}' is not in the tree.");
+
+            FolderInTree().Click();
+            Wait();
+            app.WaitUntilItAnswers();
+            Assert.True(app.Find(RowNamed(task), 20000) != null, $"The list does not show '{task}' after a click on its folder.");
+            Assert.True(AppSession.Eventually(() => RowsIn(app) == 1), "The list shows tasks of other folders as well.");
+            Assert.True(AppSession.Eventually(() => FolderInTree().Patterns.SelectionItem.Pattern.IsSelected.Value), "The tree does not highlight the folder that was clicked.");
+            Assert.True(AppSession.Eventually(() => app.SavedSetting("LastFolderPath") == folder.Folder), "settings.json does not have the folder that was clicked.");
+        }
+    }
+
     [Fact]
     public void TheList_OpensOnTheFolderChosenLast_AndRemembersAChoiceOfAllTasks()
     {

@@ -12,11 +12,12 @@ public sealed partial class FolderTree : UserControl
 
     private FolderNode? _menuFolder;
     private bool _highlighting;
+    private bool _highlightPlanned;
 
     public FolderTree()
     {
         InitializeComponent();
-        Tree.RegisterPropertyChangedCallback(TreeView.SelectedItemProperty, (_, _) => HighlightSelected());
+        Tree.RegisterPropertyChangedCallback(TreeView.SelectedItemProperty, (_, _) => HighlightSelectedSoon());
     }
 
     public FoldersViewModel? ViewModel
@@ -27,6 +28,22 @@ public sealed partial class FolderTree : UserControl
 
     /// <summary>Raised when the user picks a folder, also when it is the one already selected.</summary>
     public event EventHandler? FolderChosen;
+
+    /// <summary>
+    /// Highlights the selected folder once the tree is done with the change it is reporting. In the
+    /// middle of a click on another folder, the tree and the view model do not agree yet on which
+    /// folder is selected. Selecting one of them right then starts the next change before the first
+    /// one has ended, and so on without end: the window froze on the second folder clicked.
+    /// </summary>
+    private void HighlightSelectedSoon()
+    {
+        if (_highlighting || _highlightPlanned) return;
+        _highlightPlanned = DispatcherQueue.TryEnqueue(() =>
+        {
+            _highlightPlanned = false;
+            HighlightSelected();
+        });
+    }
 
     /// <summary>
     /// Highlights the folder the view model has selected, where the tree does not by itself. The
