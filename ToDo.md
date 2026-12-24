@@ -1,29 +1,28 @@
 # To Do:
 
-1. ***More TBD***
-2. ~~**Weekly/Monthly triggers skip today.** If today is one of the selected days and the scheduled
+1. ~~**Weekly/Monthly triggers skip today.** If today is one of the selected days and the scheduled
    time hasn't passed yet, a Weekly or Monthly trigger should fire today and then continue on its
    normal cycle. Instead it always rolls to the next occurrence, skipping today even when it should
    run. Daily triggers do not have this problem. Pre-existing behavior, not caused by the refactor.~~
    (Done: the editor keeps the start date you pick, and Windows runs a weekly or monthly trigger on
    the first chosen day from that date on, today included.)
-3. **"Queue" / "Stop existing instance" policies don't apply to manual Run.** Manually clicking Run
+2. **"Queue" / "Stop existing instance" policies don't apply to manual Run.** Manually clicking Run
    while a task is already running always starts a new instance in parallel for these two policies,
    even though "Do not start" and "Parallel" behave correctly. Likely a Windows Task Scheduler
    limitation: `RunEx` (manual run) only honors IgnoreNew/Parallel; Queue/StopExisting are only
    enforced when a trigger fires while an instance is running. Needs research for an app-side workaround.
    (The README now says that a start from the app ignores the task's conditions and its rule for an
    instance that is already running.)
-4. ~~**Tray icon running-task badge is unreliable / unreadable.** Pre-existing: (a) the badge is only
+3. ~~**Tray icon running-task badge is unreliable / unreadable.** Pre-existing: (a) the badge is only
    recomputed when the task list reloads (page load, Refresh, F5), not when a task starts/stops/finishes;
    (b) it is drawn on a 32px bitmap with a 14px circle and ~7.5pt number, which Windows downscales to 16px
    in the tray, making the digit an illegible blob.~~ (Done: the count is read from Task Scheduler every
    10 seconds, and the icon is drawn at the size the notification area shows it, with a 9 px digit at
    16 px, for the display the taskbar is on.) There is still no taskbar-button badge, only the tray icon.
-5. ~~Translate the v1.9.0 additions (Snooze, Pipelines, Dashboard analytics, Library/Templates, onboarding slides) into `de-DE`, `ja-JP`, `zh-CN`.~~ (Done: all 217 v1.9.0 keys translated into all three locales; every `.resw` now has identical key counts.)
-6. ~~Submit the Scoop / Chocolatey / WinGet manifests of v2.0.0 once its GitHub Release is published. They are in `packaging/`, written by the release workflow for the files of the draft; CONTRIBUTING.md says where each one goes.~~ (Done: submitted on 2026-12-22.) The three status lines in the release notes still have to be
+4. ~~Translate the v1.9.0 additions (Snooze, Pipelines, Dashboard analytics, Library/Templates, onboarding slides) into `de-DE`, `ja-JP`, `zh-CN`.~~ (Done: all 217 v1.9.0 keys translated into all three locales; every `.resw` now has identical key counts.)
+5. ~~Submit the Scoop / Chocolatey / WinGet manifests of v2.0.0 once its GitHub Release is published. They are in `packaging/`, written by the release workflow for the files of the draft; CONTRIBUTING.md says where each one goes.~~ (Done: submitted on 2026-12-22.) The three status lines in the release notes still have to be
    updated as each package goes live.
-7. ~~**Fix the in-app auto-updater's arch collision before ever uploading `releases.win.json`/`.nupkg` to a GitHub Release.**~~ (Done: Fixed in V1.9.0. Added -c win-x64/win-arm64 at pack time, and pass ExplicitChannel to UpdateOptions).
+6. ~~**Fix the in-app auto-updater's arch collision before ever uploading `releases.win.json`/`.nupkg` to a GitHub Release.**~~ (Done: Fixed in V1.9.0. Added -c win-x64/win-arm64 at pack time, and pass ExplicitChannel to UpdateOptions).
 
 # Changelog:
 
