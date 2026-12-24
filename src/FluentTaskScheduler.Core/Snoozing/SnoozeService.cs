@@ -36,6 +36,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     private readonly ISettingsStore _settings;
     private readonly INotifier _notifier;
     private readonly IWindowsSession _session;
+    private readonly ISnoozeAlarms _alarms;
     private readonly TimeProvider _time;
     private readonly SnoozeStateFile _file;
     private readonly ITimer _expiryTimer;
@@ -47,6 +48,15 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
     /// <summary>Read and written only by the transition that holds <see cref="_turn"/>.</summary>
     private SnoozeLedger _ledger;
+
+    /// <summary>
+    /// The alarms Windows holds, and the tasks that failed to be enabled at that time; null when that is
+    /// not known. As with the ledger, only the running transition uses it.
+    /// </summary>
+    private (ValueList<SnoozeAlarm> Wanted, ValueList<string> Failed)? _setAlarms;
+
+    /// <summary>Every task this run of the app has had on record: it answers for these, and for no others.</summary>
+    private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
     private volatile SnoozeState _state;
 
     /// <summary>True while something in memory is not in the file yet.</summary>
@@ -57,12 +67,13 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// must happen before the settings are saved for the first time, because saving them drops
     /// the old snooze fields from settings.json.
     /// </summary>
-    public SnoozeService(ITaskStore store, ISettingsStore settings, INotifier notifier, IWindowsSession session, AppPaths paths, TimeProvider? time = null)
+    public SnoozeService(ITaskStore store, ISettingsStore settings, INotifier notifier, IWindowsSession session, ISnoozeAlarms alarms, AppPaths paths, TimeProvider? time = null)
     {
         _store = store;
         _settings = settings;
         _notifier = notifier;
         _session = session;
+        _alarms = alarms;
         _time = time ?? TimeProvider.System;
         _file = new SnoozeStateFile(paths.File(StateFileName));
 
@@ -301,17 +312,39 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// <returns>The tasks that were to be disabled but still are enabled, with the error that prevented it.</returns>
     private Dictionary<string, Exception> Apply(SnoozeLedger next, bool mustBeRecorded)
     {
+        _known.UnionWith(next.Tasks.Select(task => task.Path));
         if (next != _ledger || _unsaved)
         {
-            if (mustBeRecorded) Save(next);
-            else TrySave(next);
+            if (mustBeRecorded)
+            {
+                // The alarms first: whatever happens to the app from then on, Windows enables the
+                // tasks again, and not at the end of a snooze that was extended.
+                SetAlarms(next);
+                try
+                {
+                    Save(next);
+                }
+                catch
+                {
+                    SetAlarms(_ledger);
+                    throw;
+                }
+            }
+            else
+            {
+                TrySave(next);
+            }
         }
         _ledger = next;
 
         var notDisabled = new Dictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
         bool tasksToChange = next.Tasks.Any(task => task.IsToDisable || task.IsToRestore);
         Publish(busy: tasksToChange);
-        if (!tasksToChange) return notDisabled;
+        if (!tasksToChange)
+        {
+            SetAlarms(next);
+            return notDisabled;
+        }
 
         var tasks = new List<OwnedTask>(next.Tasks.Count);
         foreach (OwnedTask task in next.Tasks)
@@ -322,8 +355,30 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
         _ledger = next with { Tasks = tasks };
         TrySave(_ledger);
+        SetAlarms(_ledger);
         Publish(busy: false);
         return notDisabled;
+    }
+
+    /// <summary>
+    /// Brings the alarms in Windows in line with <paramref name="ledger"/>. A snooze goes ahead
+    /// without them: the app then ends it while it runs, or at its next start.
+    /// </summary>
+    private void SetAlarms(SnoozeLedger ledger)
+    {
+        ValueList<string> failed = ledger.Tasks.Where(task => task.FailedRestore is not null).Select(task => task.Path).ToValueList();
+        var state = (ledger.Alarms(), failed);
+        if (_setAlarms == state) return;
+        try
+        {
+            _alarms.Set(state.Item1, _known.Except(failed, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            _setAlarms = state;
+        }
+        catch (Exception ex)
+        {
+            _setAlarms = null; // tried again with the next change
+            Log.Warning(ex, "Windows could not be told of every snooze to end while the app is closed");
+        }
     }
 
     /// <returns>The task as it is on record now; null if it is not this app's to re-enable.</returns>

@@ -132,6 +132,7 @@ public partial class App : Application, IAppLifetime, IDisposable
         services.AddSingleton<ITaskFolders, TaskFolders>();
         services.AddSingleton<ITaskRunner, TaskRunner>();
         services.AddSingleton<IWindowsSession, WindowsSession>();
+        services.AddSingleton<ISnoozeAlarms, WindowsSnoozeAlarms>();
         services.AddSingleton<SnoozeService>();
         services.AddSingleton<ISnoozeService>(app => app.GetRequiredService<SnoozeService>());
         services.AddSingleton<ISnoozeGate>(app => app.GetRequiredService<SnoozeService>());

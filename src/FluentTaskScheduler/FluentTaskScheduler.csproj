@@ -31,6 +31,8 @@
     <ItemGroup>
         <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="Assets\Scripts.json" CopyToOutputDirectory="PreserveNewest" />
+        <!-- With the license, which has to go wherever the icons go. -->
+        <Content Include="Assets\Navigation\*" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

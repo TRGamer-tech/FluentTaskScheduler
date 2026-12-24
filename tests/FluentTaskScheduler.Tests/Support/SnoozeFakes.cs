@@ -86,6 +86,35 @@ public sealed class FakeWindowsSession : IWindowsSession
     public string Id { get; set; } = "session-1";
 }
 
+/// <summary>Holds the alarms a snooze service sets instead of giving them to Windows.</summary>
+public sealed class FakeSnoozeAlarms : ISnoozeAlarms
+{
+    /// <summary>The alarms as they were last set.</summary>
+    public IReadOnlyList<SnoozeAlarm> Current { get; private set; } = [];
+
+    /// <summary>How often they were set.</summary>
+    public int Changes { get; private set; }
+
+    /// <summary>When set, setting alarms fails with this.</summary>
+    public Exception? Fails { get; set; }
+
+    /// <summary>Called whenever alarms are about to be set.</summary>
+    public Action? Setting { get; set; }
+
+    public void Set(IReadOnlyList<SnoozeAlarm> wanted, IReadOnlySet<string> released)
+    {
+        Changes++;
+        Setting?.Invoke();
+        if (Fails is { } failure) throw failure;
+        List<SnoozeAlarm> kept = [.. Current.Select(set => set with { Tasks = set.Tasks.Where(path => !released.Contains(path)).ToValueList() }).Where(set => set.Tasks.Count > 0)];
+        Current =
+        [
+            .. wanted.Select(alarm => kept.Find(set => set.Key == alarm.Key) is { } same ? alarm with { Tasks = alarm.Tasks.Union(same.Tasks).ToValueList() } : alarm),
+            .. kept.Where(set => wanted.All(alarm => alarm.Key != set.Key))
+        ];
+    }
+}
+
 /// <summary>
 /// Fake time whose clock can be moved while the timers keep their pace: what happens when
 /// Windows corrects the time, or when the computer sleeps and the timers stand still.

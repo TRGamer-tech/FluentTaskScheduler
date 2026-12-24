@@ -67,6 +67,27 @@ public sealed class SnoozeTests : IDisposable
         Assert.True(AppSession.Eventually(() => app.Find("DetailsSnoozeButton", 300) is not null), "The details do not offer to snooze the task again.");
     }
 
+    /// <summary>The app is closed for good, as after an uninstall, before the snooze is over.</summary>
+    [Fact]
+    public void ASnoozeThatEndsWithoutTheApp_IsEndedByWindows()
+    {
+        _windows.CreateDaily("Paused one");
+        using (var app = AppSession.Launch("snooze-without-app"))
+        {
+            app.SearchTask("Paused one");
+            app.OpenDetails("Paused one");
+            app.Require("DetailsSnoozeButton").Press();
+            app.Require("DetailsSnoozeHalfAnHourItem").Press();
+            Assert.True(AppSession.Eventually(() => !_windows.IsEnabled("Paused one")), "The snoozed task is still enabled in Task Scheduler. " + ProblemShown(app, "DetailsSnoozeProblem"));
+        }
+        Assert.False(_windows.IsEnabled("Paused one"), "The end of the app ended the snooze.");
+
+        Assert.True(_windows.SetOffSnoozeAlarm("Paused one"), "The app has set no alarm for the end of the snooze.");
+
+        Assert.True(AppSession.Eventually(() => _windows.IsEnabled("Paused one"), seconds: 60), "Windows did not enable the task at the end of its snooze.");
+        Assert.True(AppSession.Eventually(() => !_windows.SetOffSnoozeAlarm("Paused one")), "The alarm is still there.");
+    }
+
     /// <summary>
     /// The dialog for a moment of the user's choosing, which the icon's menu opens as well. Its
     /// pickers start an hour from now, which is all the test needs of them.

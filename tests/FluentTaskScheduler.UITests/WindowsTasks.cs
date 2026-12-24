@@ -69,6 +69,16 @@ public sealed class WindowsTasks : IDisposable
     /// <summary>Starts the task now, from outside the app.</summary>
     public void Start(string name) => Run($"/Run /TN \"{PathOf(name)}\"");
 
+    /// <summary>
+    /// Has the alarm go off that the app set in Windows for the end of the task's snooze, as it
+    /// would by itself at that moment.
+    /// </summary>
+    /// <returns>False if there is no such alarm.</returns>
+    public bool SetOffSnoozeAlarm(string name) =>
+        RunScript("try { $alarms = $scheduler.GetFolder('\\FluentTaskScheduler Snooze') } catch { exit }; " +
+                  $"$alarms.GetTasks(1) | Where-Object {{ $_.Definition.RegistrationInfo.Documentation -eq '{PathOf(name)}' }} | " +
+                  "ForEach-Object { $null = $_.Run($null); 'started' }").Trim() == "started";
+
     /// <summary>Ends the run of the task, if one is going on.</summary>
     public void Stop(string name) => TryRun($"/End /TN \"{PathOf(name)}\"", out _);
 

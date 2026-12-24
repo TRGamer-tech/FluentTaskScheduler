@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using FluentTaskScheduler.Snoozing;
 using Microsoft.Win32.TaskScheduler;
 
 namespace FluentTaskScheduler.Scheduling;
@@ -208,7 +209,7 @@ public sealed class TaskFolders : ITaskFolders
         TaskFolder[] subFolders;
         try
         {
-            subFolders = folder.SubFolders.OrderBy(sub => sub.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            subFolders = folder.SubFolders.Where(sub => !WindowsSnoozeAlarms.HasOnlyAlarms(sub)).OrderBy(sub => sub.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
         {

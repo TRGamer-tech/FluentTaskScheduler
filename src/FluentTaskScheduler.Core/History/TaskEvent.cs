@@ -1,5 +1,6 @@
 using System.Diagnostics.Tracing;
 using System.Globalization;
+using FluentTaskScheduler.Snoozing;
 
 namespace FluentTaskScheduler.History;
 
@@ -65,11 +66,13 @@ public sealed record TaskEvent
     /// <summary>The account the task ran as, or the user who caused the event.</summary>
     public string User { get; init; } = "";
 
-    /// <summary>Reads the event out of a log record. Null for a record that is not about a task.</summary>
+    /// <summary>Reads the event out of a log record. Null for a record that is not about a task, or about an alarm that ends a snooze.</summary>
     public static TaskEvent? From(LogRecord record)
     {
         if (record.Provider != TaskSchedulerLog.Provider) return null;
         if (!record.Data.TryGetValue("TaskName", out string? taskPath) || taskPath.Length == 0) return null;
+        // The app's own doing, about tasks it shows nowhere.
+        if (WindowsSnoozeAlarms.Contains(taskPath)) return null;
 
         var kind = TaskSchedulerLog.KindOf(record.Id);
         uint? code = record.Data.TryGetValue("ResultCode", out string? text) && uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out uint parsed)

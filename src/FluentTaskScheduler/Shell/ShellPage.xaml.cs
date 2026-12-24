@@ -9,6 +9,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace FluentTaskScheduler.Shell;
 
@@ -40,6 +41,9 @@ public sealed partial class ShellPage : Page, IShellNavigator
     private readonly IDialogService _dialogs;
     private readonly IClipboard _clipboard;
 
+    // The icons the entries of the pane have in the markup.
+    private readonly Dictionary<NavigationViewItem, IconElement> _plainIcons;
+
     // Selections of a pane entry that the shell makes itself and that are still under way.
     private int _selectionsFromCode;
 
@@ -53,6 +57,10 @@ public sealed partial class ShellPage : Page, IShellNavigator
         _clipboard = clipboard;
         InitializeComponent();
         if (settings.Current.IsOledMode) UseBlackContentAreaInDarkTheme();
+
+        _plainIcons = NavView.FooterMenuItems.OfType<NavigationViewItem>().ToDictionary(item => item, item => item.Icon);
+        Root.RegisterPropertyChangedCallback(TagProperty, (_, _) => ShowPaneIcons());
+        ShowPaneIcons();
 
         Folders.ViewModel = folders;
         SizeChanged += (_, e) => Folders.MaxHeight = Math.Max(120, e.NewSize.Height - HeightOfPaneEntries);
@@ -235,6 +243,19 @@ public sealed partial class ShellPage : Page, IShellNavigator
             ShowTaskList();
             await _windowServices.GetRequiredService<TasksPage>().CreateTaskAsync();
         }
+    }
+
+    /// <summary>
+    /// Gives the entries of the pane colored icons or, in a high contrast theme, the plain ones, which
+    /// take the color of the text. The root element's tag says which: it is a theme resource, so it
+    /// changes along with the theme. Pictures cannot be theme resources themselves here: an
+    /// IconSourceElement leaves the place of an SVG picture empty (Windows App SDK 2.7).
+    /// </summary>
+    private void ShowPaneIcons()
+    {
+        bool plain = Root.Tag is "Plain";
+        foreach ((NavigationViewItem item, IconElement icon) in _plainIcons)
+            item.Icon = plain ? icon : new ImageIcon { Source = new SvgImageSource(new Uri($"ms-appx:///Assets/Navigation/{item.Name}.svg")) };
     }
 
     // The area next to the pane normally sits one layer above the window background. OLED mode
