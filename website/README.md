@@ -1,6 +1,6 @@
 # The website
 
-One page without dependencies, hosted on Vercel. `node build.mjs` (Node 22 or later) writes it to `dist/`.
+One page without dependencies, hosted on Vercel at [fts.schmidtbit.ch](https://fts.schmidtbit.ch). `node build.mjs` (Node 22 or later) writes it to `dist/`.
 
 ## What keeps it up to date
 
