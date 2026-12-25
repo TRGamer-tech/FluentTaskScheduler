@@ -63,7 +63,10 @@ export function readQuickActions(strings) {
   const actions = [...strings.keys()]
     .map((key) => key.match(/^QuickActions\.(\w+)\.Title$/)?.[1])
     .filter(Boolean)
-    .map((id) => ({ name: strings.get(`QuickActions.${id}.Title`), description: strings.get(`QuickActions.${id}.Desc`) }));
+    .map((id) => ({
+      name: need(strings.get(`QuickActions.${id}.Title`), `the name of ${id}`),
+      description: need(strings.get(`QuickActions.${id}.Desc`), `the description of ${id}`),
+    }));
   return need(actions, 'the quick actions');
 }
 
@@ -159,6 +162,12 @@ export async function readReleases() {
       html: unescapeXml(entry.match(/<content[^>]*>([\s\S]*?)<\/content>/)?.[1] ?? ''),
       sizes: {},
     }));
-    return need(entries, 'releases in the feed').map(toRelease);
+    // The feed does not mark prereleases. This link leads to the newest release that is none, so what
+    // is listed before it is left out.
+    const latest = await fetch(`${repoUrl}/releases/latest`, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    const tag = decodeURIComponent(latest.headers.get('location')?.match(/\/releases\/tag\/([^/?#]+)$/)?.[1] ?? '');
+    const first = entries.findIndex((entry) => entry.tag === tag);
+    if (first < 0) throw new Error(`The release feed does not list the latest release "${tag}".`);
+    return entries.slice(first).map(toRelease);
   }
 }

@@ -133,15 +133,18 @@ async function checkForUpdates() {
   const answer = await fetch('/api/latest');
   if (!answer.ok) return;
   const release = await answer.json();
-  for (const size of document.querySelectorAll('[data-size]')) {
-    const bytes = release.sizes[size.dataset.size];
-    if (bytes) size.textContent = `${Math.round(bytes / 1e6)} MB`;
-  }
   const version = release.tag.replace(/^v/i, '');
   const date = release.date && new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const order = version.localeCompare(document.body.dataset.version, 'en', { numeric: true });
-  if (order > 0 || (order === 0 && date)) $('date').textContent = date ? `, ${date}` : '';
-  if (order <= 0) return;
+  if (order < 0) return;
+
+  for (const size of document.querySelectorAll('[data-size]')) {
+    const bytes = release.sizes[size.dataset.size];
+    if (bytes) size.textContent = `${Math.round(bytes / 1e6)} MB`;
+    else if (order > 0) size.textContent = '';
+  }
+  if (order > 0 || date) $('date').textContent = date ? `, ${date}` : '';
+  if (order === 0) return;
 
   $('version').textContent = `Version ${version}`;
   $('version').href = release.url;
