@@ -1,0 +1,11 @@
+{
+  "name": "fluenttaskscheduler-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
