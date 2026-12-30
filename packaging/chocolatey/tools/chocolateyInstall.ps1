@@ -2,16 +2,16 @@ $ErrorActionPreference = 'Stop'
 
 $packageName   = 'fluenttaskscheduler'
 $toolsDir      = "$(Split-Path -parent $MyInvocation.MyCommand.Definition)"
-$version       = '2.0.0'
+$version       = '2.0.1'
 
 $isArm64 = ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'ARM64')
 
 $pkgUrl = "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V$version/Setup-x64.msi"
-$pkgHash = '6A09BF9FFE020475075255D4126627B974056FD4AAEBF0604F9438A759E2245D'
+$pkgHash = '308A2E8607632016D48B7D1D521F2B39D53419875CE4F03C3F20CDCAF618D838'
 
 if ($isArm64) {
     $pkgUrl = "https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V$version/Setup-arm64.msi"
-    $pkgHash = 'B2C13313E78E055C330F8C92227A8EC0CD34D7F6859A4D9C93D977FF30A2E770'
+    $pkgHash = '615BE38AFF099FBE9D4EDB8A2FE288ADEB2405F10B7AEB4A3844C27B5B374480'
 }
 
 # Chocolatey's helpers take one installer for 32-bit and one for 64-bit Windows, and none for

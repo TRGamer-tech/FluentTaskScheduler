@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
 
 PackageIdentifier: TRGamer-tech.FluentTaskScheduler
-PackageVersion: 2.0.0
+PackageVersion: 2.0.1
 MinimumOSVersion: "10.0.17763.0"
 InstallerType: wix
 UpgradeBehavior: install
@@ -21,26 +21,26 @@ AppsAndFeaturesEntries:
 Installers:
   - Architecture: x64
     Scope: user
-    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-x64.msi
-    InstallerSha256: 6A09BF9FFE020475075255D4126627B974056FD4AAEBF0604F9438A759E2245D
-    ProductCode: "{8871CE64-6D86-4387-9C43-C406F2DA4428}"
+    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.1/Setup-x64.msi
+    InstallerSha256: 308A2E8607632016D48B7D1D521F2B39D53419875CE4F03C3F20CDCAF618D838
+    ProductCode: "{21CB14B4-3F5F-4FCC-A4D0-EBA7FD8C47CD}"
   - Architecture: x64
     Scope: machine
-    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-x64.msi
-    InstallerSha256: 6A09BF9FFE020475075255D4126627B974056FD4AAEBF0604F9438A759E2245D
-    ProductCode: "{8871CE64-6D86-4387-9C43-C406F2DA4428}"
+    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.1/Setup-x64.msi
+    InstallerSha256: 308A2E8607632016D48B7D1D521F2B39D53419875CE4F03C3F20CDCAF618D838
+    ProductCode: "{21CB14B4-3F5F-4FCC-A4D0-EBA7FD8C47CD}"
     InstallerSwitches:
       Custom: ALLUSERS=1 MSIINSTALLPERUSER=""
   - Architecture: arm64
     Scope: user
-    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-arm64.msi
-    InstallerSha256: B2C13313E78E055C330F8C92227A8EC0CD34D7F6859A4D9C93D977FF30A2E770
-    ProductCode: "{6FD38A6F-A694-44AE-A3FF-AAAF850A2BE1}"
+    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.1/Setup-arm64.msi
+    InstallerSha256: 615BE38AFF099FBE9D4EDB8A2FE288ADEB2405F10B7AEB4A3844C27B5B374480
+    ProductCode: "{D553B32B-521F-4343-8BEF-05DB31FC2556}"
   - Architecture: arm64
     Scope: machine
-    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.0/Setup-arm64.msi
-    InstallerSha256: B2C13313E78E055C330F8C92227A8EC0CD34D7F6859A4D9C93D977FF30A2E770
-    ProductCode: "{6FD38A6F-A694-44AE-A3FF-AAAF850A2BE1}"
+    InstallerUrl: https://github.com/TRGamer-tech/FluentTaskScheduler/releases/download/V2.0.1/Setup-arm64.msi
+    InstallerSha256: 615BE38AFF099FBE9D4EDB8A2FE288ADEB2405F10B7AEB4A3844C27B5B374480
+    ProductCode: "{D553B32B-521F-4343-8BEF-05DB31FC2556}"
     InstallerSwitches:
       Custom: ALLUSERS=1 MSIINSTALLPERUSER=""
 ManifestType: installer
