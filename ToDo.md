@@ -28,6 +28,8 @@
 
 ## [Unreleased]
 
+## [V2.0.1] - 2026-12-30
+
 - A snooze ends on time although the app is closed, and also after it was uninstalled. For every end of
   a snooze, a hidden task in Windows enables the snoozed tasks and then deletes itself. The app shows
   neither these tasks nor their folder, `\FluentTaskScheduler Snooze`. (#40, suggested by jame_581)
@@ -36,11 +38,13 @@
 - While all windows are hidden in the notification area, the app asks Windows to run it
   power-efficiently. Its priority stays the same, so reminders and completion actions are not held
   up on a busy computer. (#43, suggested by Recent-Simple-5991)
-- Clicking a second folder in the tree no longer freezes the window. The tree's highlight is now put
+- Clicking another folder in the tree no longer freezes the window. The tree's highlight is now put
   right after a click has been dealt with instead of in the middle of it, where each correction set
-  off the next one. A UI test clicks through several folders. (#41, reported by Recent-Simple-5991)
+  off the next one. A UI test clicks through several folders. (#41, reported by
+  Recent-Simple-5991, confirmed by BassemZouari and digital-wish-with-tush)
 - In a batch file, an answer of the command line goes where it is sent. `--list > tasks.json` left an
   empty file, a pipe to another program got nothing, and `> nul` showed the answer all the same.
+- The pictures in the README show the colored icons.
 - The README says how to save an answer in PowerShell, where `>` alone leaves an empty file.
 - When another program has one of your files open, the Setup copies the file back instead of moving
   it. A Setup that is killed during that copy no longer leaves half a file behind for good: the next
