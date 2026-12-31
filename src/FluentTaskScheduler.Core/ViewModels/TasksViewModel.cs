@@ -710,7 +710,12 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     private async Task CheckWatchedOnceAsync()
     {
         List<string> paths = [.. _watched.Keys];
-        if (paths.Count == 0) return;
+        if (paths.Count == 0)
+        {
+            // What was watched has been deleted since.
+            _watchTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
 
         IReadOnlyDictionary<string, TaskRowState> states;
         try

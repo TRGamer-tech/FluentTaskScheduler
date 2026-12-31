@@ -322,6 +322,23 @@ public sealed class TasksViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task OnceTheOnlyWatchedTaskIsDeleted_TheTimerStops()
+    {
+        _tasks.Dispose();
+        var ui = new BusyUiThread();
+        using TasksViewModel tasks = NewViewModel(ui);
+        await tasks.ReloadAsync();
+        await tasks.RunCommand.ExecuteAsync(tasks.Find(@"\Backup"));
+        await tasks.DeleteCommand.ExecuteAsync(tasks.Find(@"\Backup"));
+
+        _time.Advance(TimeSpan.FromSeconds(2));
+        ui.RunPosted(); // the check that finds nothing left to ask about
+        _time.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(0, ui.PostedCount);
+    }
+
+    [Fact]
     public async Task WhileTaskSchedulerHasNotAnsweredYet_ALaterTickAsksNothingMore_AndJoinsTheCheckUnderWay()
     {
         await _tasks.ReloadAsync();
