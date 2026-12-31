@@ -34,12 +34,14 @@ public sealed class VelopackUpdater : IUpdater
         && VelopackLocator.Current is { RootAppDir: { } folder, PackagesDir: { } downloads }
         && !downloads.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
 
-    public async Task<string?> DownloadLatestAsync()
+    public async Task<string?> DownloadLatestAsync(Action onProgress, CancellationToken cancellation)
     {
-        UpdateInfo? update = await Manager.CheckForUpdatesAsync();
+        // Velopack cannot be told to stop looking for a release; it is only no longer waited for.
+        UpdateInfo? update = await Manager.CheckForUpdatesAsync().WaitAsync(cancellation);
         if (update is null) return null;
 
-        await Manager.DownloadUpdatesAsync(update);
+        onProgress();
+        await Manager.DownloadUpdatesAsync(update, _ => onProgress(), cancellation);
         return update.TargetFullRelease.Version.ToString();
     }
 

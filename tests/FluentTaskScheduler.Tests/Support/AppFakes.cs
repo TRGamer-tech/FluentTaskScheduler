@@ -85,16 +85,22 @@ public sealed class FakeUpdater : IUpdater
     /// <summary>Thrown by the next check or by starting the installer, when set.</summary>
     public Exception? Failure { get; set; }
 
-    /// <summary>When set, a check does not finish until the test completes this.</summary>
+    /// <summary>When set, a check does not finish until the test completes this, or until the check is given up.</summary>
     public TaskCompletionSource? Hold { get; set; }
+
+    /// <summary>There once a check has begun: what it calls when something has arrived.</summary>
+    public Task<Action> Progress => _progress.Task;
+    private readonly TaskCompletionSource<Action> _progress = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public int Checks { get; private set; }
     public int InstallerStarts { get; private set; }
 
-    public async Task<string?> DownloadLatestAsync()
+    public async Task<string?> DownloadLatestAsync(Action onProgress, CancellationToken cancellation)
     {
         Checks++;
-        if (Hold is not null) await Hold.Task;
+        _progress.TrySetResult(onProgress);
+        if (Hold is not null) await Hold.Task.WaitAsync(cancellation);
+        cancellation.ThrowIfCancellationRequested();
         if (Failure is not null) throw Failure;
         return Available;
     }

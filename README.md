@@ -55,10 +55,12 @@ that the app's updater reads.
   the `current` folder next to it. Keep the whole folder.
 
 Both look for a new release each time the app starts, download it and ask whether to restart to
-install it. Settings, About has a button for the same check. If the app is installed for all users,
-Windows asks for administrator rights before the update is installed. Versions before 2.0 and the
-earlier builds of 2.0.0 cannot ask: installed for all users, they only find updates while the app
-runs as administrator. Run the current Setup MSI once instead, and from then on the app can ask.
+install it. If that fails, for example because the computer is not online yet, they try again after a
+minute, ten minutes and an hour. Settings, About has a button for the same check. If the app is
+installed for all users, Windows asks for administrator rights before the update is installed.
+Versions before 2.0 and the earlier builds of 2.0.0 cannot ask: installed for all users, they only
+find updates while the app runs as administrator. Run the current Setup MSI once instead, and from
+then on the app can ask.
 
 ### winget
 ```

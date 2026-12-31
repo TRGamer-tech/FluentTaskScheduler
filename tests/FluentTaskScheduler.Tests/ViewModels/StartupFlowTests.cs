@@ -13,6 +13,7 @@ public sealed class StartupFlowTests : IDisposable
     private readonly FakeReleaseNotes _notes = new();
     private readonly FakeUpdater _updater = new();
     private readonly FakeAppLifetime _lifetime = new();
+    private readonly WaitingTime _time = new();
     private readonly UpdateService _updates;
     private readonly RecordingWelcomeDialogs _dialogs = new();
     private readonly ScriptedPrompts _prompts = new() { Confirm = false };
@@ -20,7 +21,7 @@ public sealed class StartupFlowTests : IDisposable
     public StartupFlowTests()
     {
         _settings = new SettingsStore(_folder.Paths);
-        _updates = new UpdateService(_updater, _lifetime);
+        _updates = new UpdateService(_updater, _lifetime, _time);
     }
 
     public void Dispose()
@@ -182,19 +183,35 @@ public sealed class StartupFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, null)]     // up to date
-    [InlineData(false, null)]    // a copy that cannot update itself
-    [InlineData(true, "offline")]
-    public async Task WithoutAnUpdateToInstall_NothingIsAsked(bool canUpdate, string? failure)
+    [InlineData(true)]     // up to date
+    [InlineData(false)]    // a copy that cannot update itself
+    public async Task WithoutAnUpdateToInstall_NothingIsAsked(bool canUpdate)
     {
         HasUsedTheAppBefore("2.0.0");
         _updater.CanUpdate = canUpdate;
-        _updater.Failure = failure is null ? null : new HttpRequestException(failure);
 
         await NewFlow().RunAsync();
 
         Assert.Empty(_prompts.Shown);
         Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task WithoutAConnection_NothingIsAsked_AndTheUpdateIsOfferedOnceThereIsOne()
+    {
+        HasUsedTheAppBefore("2.0.0");
+        _updater.Failure = new HttpRequestException("offline");
+
+        Task running = NewFlow().RunAsync();
+        TimeSpan pause = await _time.NextWaitAsync(exceptFor: TimeSpan.FromMinutes(5)); // how long a check may take
+        Assert.Empty(_prompts.Shown);
+
+        _updater.Failure = null;
+        _updater.Available = "2.1.0";
+        _time.Advance(pause);
+        await running;
+
+        Assert.StartsWith("Dialog.UpdateAvailable.Title", Assert.Single(_prompts.Shown));
     }
 
     [Fact]
