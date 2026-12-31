@@ -15,8 +15,8 @@ public sealed class SchedulerSandbox : IDisposable
     private const string NoDeleting = "D:(D;;SD;;;WD)(A;;FA;;;WD)";
     private const string Deletable = "D:(A;;FA;;;WD)";
 
-    // Administrators, and the account of the tests is one, may delete the task but not read it.
-    // Task Scheduler runs as SYSTEM and needs its access.
+    // Administrators, and the account of the tests is one, may not read the task, and Task Scheduler
+    // then lets them do nothing else with it either. It runs as SYSTEM and needs its own access.
     private const string NoReading = "D:P(A;;FA;;;SY)(A;;SD;;;BA)";
 
     // As in the file system, the right to delete what a folder holds (DT) lets an administrator
@@ -97,8 +97,8 @@ public sealed class SchedulerSandbox : IDisposable
     {
         try
         {
-            // A task that cannot be read is not among those of the folder. It is deleted by its name.
-            foreach (string name in _unreadable) Folder.DeleteTask(name, exceptionOnNotExists: false);
+            // A task that cannot be read is not among those of the folder.
+            foreach (string name in _unreadable) DeleteAsSystem(name);
             // Copies the code under test made of such a task may have taken its security descriptor along.
             if (_hasUndeletable) AllowDeleting(Folder);
             DeleteRecursive(Folder);
@@ -108,6 +108,19 @@ public sealed class SchedulerSandbox : IDisposable
         {
             Service.Dispose();
         }
+    }
+
+    /// <summary>Has a task that runs as SYSTEM delete the one that nobody else may do anything with.</summary>
+    private void DeleteAsSystem(string name)
+    {
+        TaskDefinition definition = Service.NewTask();
+        definition.Settings.DisallowStartIfOnBatteries = false;
+        definition.Actions.Add(new ExecAction("schtasks.exe", $"/Delete /F /TN \"{PathOf(name)}\""));
+        Folder.RegisterTaskDefinition("Cleaner", definition, TaskCreation.CreateOrUpdate, "SYSTEM", null, TaskLogonType.ServiceAccount).Run();
+
+        // If it fails, so does deleting the folder, which says why.
+        var store = new TaskStore();
+        SpinWait.SpinUntil(() => !store.Exists(PathOf(name)), TimeSpan.FromSeconds(30));
     }
 
     private static void AllowDeleting(TaskFolder folder)
