@@ -93,7 +93,7 @@ public partial class App : Application, IAppLifetime, IDisposable
         _instance.OnShowRequested(() => ui.Post(windows.ShowMainWindow));
 
         // The uninstaller asks a running app to end before it deletes the app's files.
-        _instance.OnExitRequested(() => ui.Post(Exit));
+        _instance.OnExitRequested(() => ui.Post(CloseAllAndExit));
         var notifier = _services.GetRequiredService<ToastNotifier>();
         notifier.Activated += () => ui.Post(windows.ShowMainWindow);
         notifier.Start();
@@ -189,8 +189,16 @@ public partial class App : Application, IAppLifetime, IDisposable
         return services;
     }
 
-    // Ends the message loop; Program then disposes the app, which saves what is pending.
-    void IAppLifetime.Exit() => Exit();
+    void IAppLifetime.Exit() => CloseAllAndExit();
+
+    // Ends the message loop; Program then disposes the app, which saves what is pending. Exit closes
+    // the windows as well, but goes through WinUI's list of them while each one it closes leaves that
+    // list: of three or more it passes some over, and the app would run on.
+    private void CloseAllAndExit()
+    {
+        _services?.GetRequiredService<WindowManager>().CloseAll();
+        Exit();
+    }
 
     /// <summary>Whether Program is to delete the app's data once this app is disposed.</summary>
     internal bool DeletesDataOnExit { get; private set; }
@@ -198,7 +206,7 @@ public partial class App : Application, IAppLifetime, IDisposable
     void IAppLifetime.ExitAndDeleteData()
     {
         DeletesDataOnExit = true;
-        Exit();
+        CloseAllAndExit();
     }
 
     public bool RestartElevated()
@@ -211,7 +219,7 @@ public partial class App : Application, IAppLifetime, IDisposable
         {
             return false;
         }
-        Exit();
+        CloseAllAndExit();
         return true;
     }
 
