@@ -12,6 +12,9 @@
         <RuntimeIdentifier Condition="'$(Platform)' != 'ARM64'">win-x64</RuntimeIdentifier>
         <SelfContained>true</SelfContained>
         <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+        <!-- Publishing compiles the app and its libraries for the processor. Otherwise the runtime does
+             that at every start, while the user waits for the window. -->
+        <PublishReadyToRun>true</PublishReadyToRun>
 
         <!-- Unpackaged WinUI 3 app that carries the Windows App SDK next to the exe. -->
         <UseWinUI>true</UseWinUI>
@@ -47,6 +50,12 @@
              learning runtimes, 50 MB of them, next to an app that carries the SDK along. -->
         <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
         <PackageReference Include="Velopack" Version="1.2.161" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Everything .NET can call in Windows, of which the app uses very little. Compiled, it would add
+             more to the download than all the rest together. -->
+        <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
     </ItemGroup>
 
 </Project>

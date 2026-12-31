@@ -32,7 +32,8 @@ The app's icon exists in several files, and a new drawing has to reach all of th
 # that register tasks for other accounts; everything they create is in folders named FtsTests_*.
 dotnet test tests/FluentTaskScheduler.Tests
 
-# The app, the way a release builds it.
+# The app, the way a release builds it: compiled for the processor, so it starts faster than
+# what "dotnet build" makes.
 dotnet publish src/FluentTaskScheduler -c Release -p:Platform=x64 -o publish
 
 # The UI tests, against that build. They need an elevated terminal and take over mouse and
