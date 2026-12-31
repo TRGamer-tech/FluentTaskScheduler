@@ -324,6 +324,22 @@ public class TaskDraftRoundTripTests
         Assert.Contains(after, line => line.Contains("/TimeTrigger/StartBoundary = 2032-03-04T05:06:00"));
     }
 
+    /// <summary>The library cuts the repetition of a trigger it copies to whole minutes, and a trigger that moves is copied.</summary>
+    [SkippableFact]
+    public void ARepetitionWithSeconds_StaysAsItIs_WhenItsTriggerIsMoved()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        var task = RegisterWithTrigger(sandbox, new DailyTrigger { StartBoundary = new DateTime(2030, 11, 1, 6, 30, 0) });
+        TimeSpan interval = TimeSpan.FromSeconds(90), duration = TimeSpan.FromSeconds(3630);
+        Edit(sandbox, task, draft => draft with { Triggers = [draft.Triggers[0] with { RepetitionInterval = interval, RepetitionDuration = duration }] });
+
+        Edit(sandbox, task, draft => draft with { Triggers = [new TriggerDraft { Type = TriggerType.AtStartup }, draft.Triggers[0]] });
+
+        TriggerDraft moved = TaskDraftReader.Read(sandbox.Service.GetTask(task.Path)).Triggers[1];
+        Assert.Equal((interval, duration), (moved.RepetitionInterval, moved.RepetitionDuration));
+    }
+
     /// <summary>
     /// Tasks of Windows itself start on a change of its state, a kind of trigger that can be neither
     /// made nor copied. The triggers next to it can be changed, and new ones added, all the same.
@@ -387,6 +403,7 @@ public class TaskDraftRoundTripTests
         foreach (TaskSessionStateChangeType change in Enum.GetValues<TaskSessionStateChangeType>())
             yield return Case(new TriggerDraft { Type = TriggerType.SessionStateChange, SessionChange = change });
         yield return Case(new TriggerDraft { Type = TriggerType.Daily, Start = start, End = start.AddYears(1), Enabled = false, RepetitionInterval = TimeSpan.FromMinutes(10), RepetitionDuration = TimeSpan.FromHours(1) });
+        yield return Case(new TriggerDraft { Type = TriggerType.Daily, Start = start, RepetitionInterval = TimeSpan.FromSeconds(90), RepetitionDuration = TimeSpan.FromSeconds(3630) });
     }
 
     [SkippableTheory]

@@ -90,7 +90,7 @@ internal static class TaskDraftWriter
         {
             for (int i = 0; i < existing; i++)
                 if (drafts[i] != before[i]) Configure(triggers[i], drafts[i], before[i]);
-            foreach (var added in drafts.Skip(existing)) triggers.Add(Create(added, draft.Account));
+            foreach (var added in drafts.Skip(existing)) Add(triggers, Create(added, draft.Account), added);
             return;
         }
 
@@ -112,7 +112,21 @@ internal static class TaskDraftWriter
         }
 
         triggers.Clear();
-        triggers.AddRange(rebuilt);
+        for (int i = 0; i < rebuilt.Count; i++) Add(triggers, rebuilt[i], drafts[i]);
+    }
+
+    /// <summary>
+    /// Adds a trigger to those of the task. While it belongs to none, the library holds its
+    /// repetition in whole minutes, so one with seconds is written once more when it does.
+    /// </summary>
+    private static void Add(TriggerCollection triggers, Trigger trigger, TriggerDraft draft)
+    {
+        triggers.Add(trigger);
+        if (draft.RepetitionInterval > TimeSpan.Zero
+            && (trigger.Repetition.Interval != draft.RepetitionInterval || trigger.Repetition.Duration != draft.RepetitionDuration))
+        {
+            SetRepetition(trigger, draft);
+        }
     }
 
     /// <summary>True if <paramref name="a"/> can be written onto the trigger object <paramref name="b"/> was read from.</summary>
@@ -156,10 +170,7 @@ internal static class TaskDraftWriter
         }
 
         if (draft.RepetitionInterval != before?.RepetitionInterval || draft.RepetitionDuration != before?.RepetitionDuration)
-        {
-            trigger.Repetition.Interval = draft.RepetitionInterval;
-            trigger.Repetition.Duration = draft.RepetitionInterval > TimeSpan.Zero ? draft.RepetitionDuration : TimeSpan.Zero;
-        }
+            SetRepetition(trigger, draft);
 
         bool delayChanged = draft.RandomDelay != before?.RandomDelay;
         switch (trigger)
@@ -206,6 +217,12 @@ internal static class TaskDraftWriter
                 if (draft.SessionChange != before?.SessionChange) session.StateChange = draft.SessionChange;
                 break;
         }
+    }
+
+    private static void SetRepetition(Trigger trigger, TriggerDraft draft)
+    {
+        trigger.Repetition.Interval = draft.RepetitionInterval;
+        trigger.Repetition.Duration = draft.RepetitionInterval > TimeSpan.Zero ? draft.RepetitionDuration : TimeSpan.Zero;
     }
 
 
