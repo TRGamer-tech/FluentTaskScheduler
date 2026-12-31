@@ -153,8 +153,10 @@ out with a daily trigger at the next full hour.
   saved. So does another user's task that runs without a stored password while that user is signed
   out.
 - **Completion actions**: start other tasks when this one succeeds (exit code 0) or ends any other
-  way. The app carries them out while it runs and Windows records task history. No task is started
-  twice in one chain, and completion actions start a task at most 20 times in 10 minutes.
+  way. The app carries them out while it runs and Windows records task history. For a task you may
+  not read without [administrator rights](#administrator-rights), such as one that runs as SYSTEM,
+  it has to run as administrator. No task is started twice in one chain, and completion actions
+  start a task at most 20 times in 10 minutes.
 - **Category and tags**, for searching the list and narrowing the dashboard. Both fields suggest
   the categories and tags you used before and those listed in the settings. Tags are separated by
   commas, and a tag chosen from the suggestions comes with the comma for the next one. Category,
