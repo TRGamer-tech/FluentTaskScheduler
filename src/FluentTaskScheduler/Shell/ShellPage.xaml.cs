@@ -79,8 +79,16 @@ public sealed partial class ShellPage : Page, IShellNavigator
     public bool IsOnScreen
     {
         get => _tasks.IsOnScreen;
-        set => _tasks.IsOnScreen = value;
+        set
+        {
+            if (value == _tasks.IsOnScreen) return;
+            _tasks.IsOnScreen = value;
+            IsOnScreenChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
+
+    /// <summary>Raised when the window leaves the screen or comes back.</summary>
+    public event EventHandler? IsOnScreenChanged;
 
     /// <summary>
     /// Shows the page with the given tag in a window that has just been built. The task list shows

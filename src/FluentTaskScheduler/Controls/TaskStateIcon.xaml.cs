@@ -39,6 +39,7 @@ public sealed partial class TaskStateIcon : UserControl
     {
         TaskRowState shown = IsRunning ? TaskRowState.Running : State;
         VisualStateManager.GoToState(this, shown.ToString(), useTransitions: false);
+        Ring.IsActive = shown == TaskRowState.Running;
         // Glyph and colour are all that tell the states apart on screen; screen readers get the word.
         AutomationProperties.SetName(this, Loc.Get(NameKey(shown)));
     }

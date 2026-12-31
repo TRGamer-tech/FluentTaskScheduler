@@ -22,5 +22,9 @@ public sealed partial class LogOutcomeIcon : UserControl
         set => SetValue(OutcomeProperty, value);
     }
 
-    private void Show() => VisualStateManager.GoToState(this, Outcome.ToString(), useTransitions: false);
+    private void Show()
+    {
+        VisualStateManager.GoToState(this, Outcome.ToString(), useTransitions: false);
+        Ring.IsActive = Outcome == LogOutcome.Running;
+    }
 }
