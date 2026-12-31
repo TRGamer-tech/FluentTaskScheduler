@@ -396,6 +396,7 @@ public sealed partial class TaskEditorViewModel : ObservableObject
         }
 
         SavedPath = savedPath;
+        if (_originalPath is not null && draft.Enabled != _source.Enabled) await _snooze.LetGoOfAsync(_originalPath);
         // A snooze knows its task only by the path, and a new name is a new path.
         if (_originalPath is not null && !string.Equals(_originalPath, savedPath, StringComparison.OrdinalIgnoreCase))
         {

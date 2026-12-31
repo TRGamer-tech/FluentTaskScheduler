@@ -170,6 +170,23 @@ public sealed class GlobalSnoozeTests : SnoozeTestBase
     }
 
     [Fact]
+    public async Task ATaskTheUserSwitchesOffDuringTheSnooze_StaysDisabled_WhileTheOthersAreReEnabled()
+    {
+        Store.Add(Backup).Add(Weekly);
+        SuspendTriggers();
+        var snooze = await StartedService();
+        await snooze.SnoozeAllAsync(After(60));
+
+        Store.SetEnabled(Weekly, false);
+        await snooze.LetGoOfAsync(Weekly);
+        Assert.Equal([Backup], snooze.State.Global?.SuspendedTasks);
+
+        AdvanceMinutes(60);
+        Assert.True(Store.IsEnabled(Backup));
+        Assert.False(Store.IsEnabled(Weekly));
+    }
+
+    [Fact]
     public async Task ATaskDeletedDuringTheSnooze_IsForgotten()
     {
         Store.Add(Backup).Add(Weekly);

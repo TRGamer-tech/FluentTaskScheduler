@@ -79,6 +79,15 @@ public interface ISnoozeService
     /// <summary>As <see cref="TaskMovedAsync"/>, for all tasks in a folder that was renamed or moved, at any depth.</summary>
     Task FolderMovedAsync(string fromPath, string toPath);
 
+    /// <summary>
+    /// Tells the service that the user has enabled, disabled or deleted a task, or deleted a folder.
+    /// That is the last word on it: no snooze holds the task any more or enables it when it ends,
+    /// nor a new task that takes the name of a deleted one. Call it once the change is made. For a
+    /// task that is not snoozed it does nothing.
+    /// </summary>
+    /// <param name="path">The task, or a folder for all tasks in it, at any depth.</param>
+    Task LetGoOfAsync(string path);
+
     /// <summary>Tries again to re-enable the tasks in <see cref="SnoozeState.PendingRestores"/>.</summary>
     Task RetryRestoresAsync();
 }

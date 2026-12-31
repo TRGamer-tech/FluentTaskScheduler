@@ -284,6 +284,7 @@ public sealed class FoldersViewModelTests : IDisposable
         Assert.NotNull(_tasks.Find(@"\Jobs\Kept"));
         Assert.NotNull(Find(_folders.Roots, @"\Jobs"));
         Assert.Equal("Error: Editor.Error.AccessDenied", _prompts.Shown.Last());
+        Assert.Empty(_snooze.Calls);
     }
 
     [Fact]
@@ -325,6 +326,7 @@ public sealed class FoldersViewModelTests : IDisposable
         Assert.Equal([@"Delete \Jobs\Nightly"], _taskFolders.Calls);
         Assert.Null(Find(_folders.Roots, @"\Jobs\Nightly"));
         Assert.Equal(@"\Jobs", _tasks.FolderPath);
+        Assert.Equal([@"LetGoOf \Jobs\Nightly"], _snooze.Calls);
     }
 
     [Fact]

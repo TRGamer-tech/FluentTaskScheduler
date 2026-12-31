@@ -179,6 +179,12 @@ internal sealed record SnoozeLedger
         };
     }
 
+    /// <summary>Takes a task, or every task below a folder, off the books: it stays as it is.</summary>
+    public SnoozeLedger Without(string path) => this with
+    {
+        Tasks = Tasks.Where(task => !TaskPaths.IsWithin(task.Path, path)).ToValueList()
+    };
+
     /// <summary>Makes the tasks that could not be re-enabled due for another attempt.</summary>
     public SnoozeLedger WithRestoresDueAgain() => this with
     {

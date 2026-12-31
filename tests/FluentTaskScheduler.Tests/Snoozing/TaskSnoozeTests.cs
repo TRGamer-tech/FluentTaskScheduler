@@ -421,6 +421,78 @@ public sealed class TaskSnoozeTests : SnoozeTestBase
     }
 
     [Fact]
+    public async Task ATaskTheUserSwitchesOnDuringItsSnooze_IsNoLongerSnoozed()
+    {
+        Store.Add(Backup).Add(Weekly);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(60));
+        await snooze.SnoozeTaskAsync(Weekly, After(60));
+
+        Store.SetEnabled(Backup, true);
+        await snooze.LetGoOfAsync(@"\BACKUP");
+
+        Assert.False(snooze.BlocksRun(Backup));
+        Assert.Equal(Weekly, Assert.Single(snooze.State.Tasks).TaskPath);
+        Assert.Equal([Weekly], Assert.Single(Alarms.Current).Tasks);
+    }
+
+    [Fact]
+    public async Task ATaskTheUserSwitchesOffDuringItsSnooze_StaysDisabledWhenThatEnds()
+    {
+        Store.Add(Backup);
+        var first = await StartedService();
+        await first.SnoozeTaskAsync(Backup, After(60));
+
+        Store.SetEnabled(Backup, false);
+        await first.LetGoOfAsync(Backup);
+        first.Dispose();
+
+        var second = await StartedService();
+        AdvanceMinutes(60);
+        Assert.False(Store.IsEnabled(Backup));
+        Assert.Equal(new SnoozeState(), second.State);
+        Assert.Empty(Alarms.Current);
+    }
+
+    /// <summary>With its name a task that is made later would inherit the snooze.</summary>
+    [Fact]
+    public async Task TheTasksOfADeletedFolder_AreNoLongerSnoozed()
+    {
+        Store.Add(@"\Jobs\Nightly").Add(@"\Jobs\Reports\Weekly").Add(@"\JobsOfOthers\Sync").Add(Backup);
+        SuspendTriggers();
+        var snooze = await StartedService();
+        await snooze.SnoozeAllAsync(After(60));
+        await snooze.SnoozeTaskAsync(@"\Jobs\Nightly", After(120));
+
+        Store.Delete(@"\Jobs\Nightly");
+        Store.Delete(@"\Jobs\Reports\Weekly");
+        await snooze.LetGoOfAsync(@"\Jobs");
+        Assert.Empty(snooze.State.Tasks);
+        Assert.Equal([@"\JobsOfOthers\Sync", Backup], snooze.State.Global?.SuspendedTasks);
+
+        Store.Add(@"\Jobs\Nightly", enabled: false);
+        AdvanceMinutes(60);
+        Assert.False(Store.IsEnabled(@"\Jobs\Nightly"));
+        Assert.True(Store.IsEnabled(@"\JobsOfOthers\Sync"));
+        Assert.Empty(Alarms.Current);
+    }
+
+    [Fact]
+    public async Task LettingGoOfATaskThatIsNotSnoozed_ChangesNothing()
+    {
+        Store.Add(Backup).Add(Weekly);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(60));
+        SnoozeState before = snooze.State;
+        int alarmChanges = Alarms.Changes;
+
+        await snooze.LetGoOfAsync(Weekly);
+
+        Assert.Equal(before, snooze.State);
+        Assert.Equal(alarmChanges, Alarms.Changes);
+    }
+
+    [Fact]
     public async Task ATaskOfWindowsSnoozedOnItsOwn_IsNotHeldByASnoozeThatLeavesWindowsTasksAlone()
     {
         Store.Add(Defender);

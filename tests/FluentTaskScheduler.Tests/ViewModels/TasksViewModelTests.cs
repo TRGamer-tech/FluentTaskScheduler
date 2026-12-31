@@ -489,6 +489,7 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.False(_store.IsEnabled(@"\Backup"));
         Assert.False(backup.IsEnabled);
         Assert.Equal(TaskRowState.Disabled, backup.State);
+        Assert.Equal([@"LetGoOf \Backup"], _snoozeService.Calls);
     }
 
     private static readonly DateTime Tomorrow = new(2031, 5, 7, 3, 0, 0);
@@ -585,6 +586,7 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.True(backup.IsEnabled);
         Assert.True(_store.IsEnabled(@"\Backup"));
         Assert.Single(_prompts.Shown);
+        Assert.Empty(_snoozeService.Calls);
     }
 
     [Fact]
@@ -659,6 +661,33 @@ public sealed class TasksViewModelTests : IDisposable
 
         await _tasks.EnableSelectedCommand.ExecuteAsync(null);
         Assert.All(new[] { @"\Backup", @"\Reports\Monthly", @"\cleanup" }, path => Assert.True(Row(path).IsEnabled));
+    }
+
+    /// <summary>The snoozed one is disabled already, but only until its snooze ends.</summary>
+    [Fact]
+    public async Task DisablingSeveralTasks_TakesASnoozedOneOutOfItsSnooze()
+    {
+        _store.SetEnabled(@"\Backup", false);
+        await _tasks.ReloadAsync();
+        _snoozeService.Publish(Snoozing(ownSnoozes: [@"\Backup"], suspendedByAll: []));
+        _tasks.Select([Row(@"\Backup"), Row(@"\Reports\Monthly"), Row(@"\cleanup")]);
+
+        await _tasks.DisableSelectedCommand.ExecuteAsync(null);
+
+        Assert.Equal([@"LetGoOf \Backup", @"LetGoOf \cleanup"], _snoozeService.Calls);
+        Assert.False(_store.IsEnabled(@"\Backup"));
+    }
+
+    [Fact]
+    public async Task ATaskThatIsDeleted_IsNoLongerSnoozed_ButOneWindowsKeepsIs()
+    {
+        await _tasks.ReloadAsync();
+        _store.Protected.Add(@"\cleanup");
+        _tasks.Select([Row(@"\Backup"), Row(@"\cleanup")]);
+
+        await _tasks.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal([@"LetGoOf \Backup"], _snoozeService.Calls);
     }
 
     [Fact]

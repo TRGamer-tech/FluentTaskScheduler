@@ -181,6 +181,7 @@ public sealed partial class FoldersViewModel(ITaskFolders folders, TasksViewMode
         try
         {
             await Task.Run(() => folders.Delete(folder.Path));
+            await snooze.LetGoOfAsync(folder.Path);
         }
         catch (DirectoryNotFoundException)
         {

@@ -150,6 +150,8 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
     public Task FolderMovedAsync(string fromPath, string toPath) => RunAsync(() => ApplyIfChanged(_ledger.WithFolderMoved(fromPath, toPath)));
 
+    public Task LetGoOfAsync(string path) => RunAsync(() => ApplyIfChanged(_ledger.Without(path)));
+
     public bool BlocksRun(string taskPath) => _state.BlocksRun(taskPath);
 
     /// <summary>

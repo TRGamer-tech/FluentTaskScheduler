@@ -341,6 +341,18 @@ public sealed class TaskEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingATaskOnOrOff_TakesItOutOfItsSnooze()
+    {
+        _store.Add(@"\Jobs\Nightly");
+        var editor = Edit(Elaborate());
+        editor.Enabled = !editor.Enabled;
+
+        Assert.True(await editor.SaveAsync());
+
+        Assert.Equal([@"LetGoOf \Jobs\Nightly"], _snooze.Calls);
+    }
+
+    [Fact]
     public async Task ARenameWindowsRefuses_LeavesTheSnoozeWithTheTask()
     {
         _store.Add(@"\Jobs\Nightly").Protected.Add(@"\Jobs\Nightly");

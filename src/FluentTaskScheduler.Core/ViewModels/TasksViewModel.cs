@@ -306,6 +306,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         {
             await Task.Run(() => _store.SetEnabled(row.Path, enabled));
             row.State = enabled ? TaskRowState.Ready : TaskRowState.Disabled;
+            await _snooze.LetGoOfAsync(row.Path);
         }
         catch (Exception ex) when (IsTaskFailure(ex))
         {
@@ -344,6 +345,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             {
                 await Task.Run(() => _store.Delete(task.Path));
                 Remove(task);
+                await _snooze.LetGoOfAsync(task.Path);
             }
             catch (TaskNotFoundException)
             {
@@ -631,7 +633,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     {
         var changed = new List<string>();
         var failures = new List<string>();
-        foreach (TaskRow task in _selection.Where(task => task.IsEnabled != enabled).ToList())
+        // One that is snoozed is disabled only until the snooze ends.
+        foreach (TaskRow task in _selection.Where(task => task.IsEnabled != enabled || task.IsSnoozed).ToList())
         {
             try
             {
@@ -639,6 +642,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
                 changed.Add(task.Path);
                 task.IsEnabled = enabled;
                 task.State = enabled ? TaskRowState.Ready : TaskRowState.Disabled;
+                await _snooze.LetGoOfAsync(task.Path);
             }
             catch (Exception ex) when (IsTaskFailure(ex))
             {

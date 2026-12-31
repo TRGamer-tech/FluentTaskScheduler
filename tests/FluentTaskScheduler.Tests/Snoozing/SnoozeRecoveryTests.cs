@@ -277,6 +277,23 @@ public sealed class SnoozeRecoveryTests : SnoozeTestBase
     }
 
     [Fact]
+    public async Task ATaskThatCouldNotBeReEnabled_IsNoLongerReportedOnceTheUserHasSwitchedItOn()
+    {
+        Store.Add(A);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(A, After(60));
+        Store.Protected.Add(A);
+        await snooze.ResumeTaskAsync(A);
+        Assert.Single(snooze.State.PendingRestores);
+
+        Store.Protected.Clear();
+        Store.SetEnabled(A, true);
+        await snooze.LetGoOfAsync(A);
+
+        Assert.Equal(new SnoozeState(), snooze.State);
+    }
+
+    [Fact]
     public async Task ATaskThatCouldNotBeReEnabled_CanBeSnoozedAgain_AndIsReEnabledAtThatEnd()
     {
         Store.Add(A);

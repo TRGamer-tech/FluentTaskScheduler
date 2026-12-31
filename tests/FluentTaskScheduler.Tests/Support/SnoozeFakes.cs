@@ -65,6 +65,8 @@ public sealed class FakeSnoozeService : ISnoozeService
 
     public Task FolderMovedAsync(string fromPath, string toPath) => RecordAsync($"FolderMoved {fromPath} -> {toPath}");
 
+    public Task LetGoOfAsync(string path) => RecordAsync($"LetGoOf {path}");
+
     public Task RetryRestoresAsync() => RecordAsync("RetryRestores");
 
     private async Task RecordAsync(string call)

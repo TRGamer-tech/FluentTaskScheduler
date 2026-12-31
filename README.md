@@ -190,6 +190,8 @@ records task history, it adds runs as they happen. `F5` reads everything again.
   left alone unless you include them as well.
 - Snooze a single task from its details, with the same choices. It is disabled until the snooze
   ends. A task that is disabled already is left as it is.
+- A snoozed task that you enable or disable yourself in the app is no longer snoozed, and stays the
+  way you set it when the snooze ends.
 - A banner on the task list, a Snoozed badge and filter, the icon in the notification area and the
   dashboard show what is snoozed and which starts were refused.
 - The app ends a snooze while it runs, also from the notification area. For tasks it disabled, Windows
