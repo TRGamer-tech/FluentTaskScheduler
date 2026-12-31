@@ -23,6 +23,16 @@ public sealed partial class ActionViewModel(ActionDraft source) : ObservableObje
     public string Summary => ActionText.Describe(Build());
 
     public ActionDraft Build() => IsEditable
-        ? source with { Path = Path, Arguments = Arguments, WorkingDirectory = WorkingDirectory }
+        ? source with { Path = Path, Arguments = ArgumentsAsStored(), WorkingDirectory = WorkingDirectory }
         : source;
+
+    /// <summary>
+    /// Arguments can go over several lines. A text box hands those back with line ends of its own:
+    /// the task gets the ones Task Scheduler uses, and if nothing else is different, it keeps what it had.
+    /// </summary>
+    private string ArgumentsAsStored()
+    {
+        string entered = Arguments.ReplaceLineEndings("\n");
+        return entered == source.Arguments.ReplaceLineEndings("\n") ? source.Arguments : entered;
+    }
 }

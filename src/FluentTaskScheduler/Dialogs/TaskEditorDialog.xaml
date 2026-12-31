@@ -179,8 +179,10 @@
                         <Button x:Name="EditorBrowse" Grid.Column="1" VerticalAlignment="Bottom" Content="{x:Bind l:Loc.Get('Dialog.Browse')}"
                                 Command="{x:Bind ViewModel.BrowseForProgramCommand}"/>
                     </Grid>
+                    <!-- Arguments can go over several lines, and a box that does not wrap takes only the first. -->
                     <TextBox x:Name="EditorArguments" Header="{x:Bind l:Loc.Get('Dialog.Arguments')}"
                              PlaceholderText="{x:Bind l:Loc.Get('Dialog.Ph.Args')}" IsSpellCheckEnabled="False"
+                             TextWrapping="Wrap" MaxHeight="140" ScrollViewer.VerticalScrollBarVisibility="Auto"
                              Text="{x:Bind ViewModel.SelectedAction.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                     <TextBox x:Name="EditorWorkingDirectory" Header="{x:Bind l:Loc.Get('Dialog.WorkingDir')}"
                              PlaceholderText="{x:Bind l:Loc.Get('Dialog.Ph.WorkDir')}" IsSpellCheckEnabled="False"
