@@ -125,6 +125,9 @@ public sealed partial class ImportTaskViewModel : ObservableObject
     /// <returns>True when it worked; otherwise <see cref="Problem"/> says why not.</returns>
     public async Task<bool> ImportAsync()
     {
+        // A screen reader reads a problem out when it appears, and says nothing of one that stays.
+        Problem = "";
+
         string name = Name.Trim();
         if (TaskDraftValidator.CheckName(name) is { } invalid)
         {
@@ -147,7 +150,6 @@ public sealed partial class ImportTaskViewModel : ObservableObject
         try
         {
             ImportedPath = await Task.Run(() => _store.Import(_xml, options));
-            Problem = "";
             return true;
         }
         catch (TaskAccessDeniedException)

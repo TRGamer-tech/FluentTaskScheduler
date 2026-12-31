@@ -397,6 +397,21 @@ public sealed class SnoozeViewModelTests : IDisposable
         Assert.False(_settings.Current.SnoozeSuspendsScheduledTasks);
     }
 
+    /// <summary>A screen reader reads a problem out when it appears, and says nothing of one that stays.</summary>
+    [Fact]
+    public async Task AMomentStillInThePastAtTheNextTry_IsSaidAnew()
+    {
+        SnoozeUntilViewModel dialog = _snooze.PickMoment();
+        dialog.Date = new DateTimeOffset(2031, 5, 5, 0, 0, 0, TimeSpan.Zero);
+        Assert.False(await dialog.SnoozeAsync());
+        var shown = new List<bool>();
+        dialog.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(dialog.HasProblem)) shown.Add(dialog.HasProblem); };
+
+        Assert.False(await dialog.SnoozeAsync());
+
+        Assert.Equal([false, true], shown);
+    }
+
     [Fact]
     public async Task AMomentAhead_SnoozesAllTasksUntilThen()
     {

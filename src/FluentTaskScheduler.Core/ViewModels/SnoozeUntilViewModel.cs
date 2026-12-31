@@ -93,6 +93,9 @@ public sealed partial class SnoozeUntilViewModel : ObservableObject
     /// <returns>True when the snooze has started; otherwise <see cref="Problem"/> says why not.</returns>
     public async Task<bool> SnoozeAsync()
     {
+        // A screen reader reads a problem out when it appears, and says nothing of one that stays.
+        Problem = null;
+
         DateTime local = Date.Date + TimeOfDay;
         var moment = new DateTimeOffset(local, _time.LocalTimeZone.GetUtcOffset(local));
         if (moment <= _time.GetUtcNow())
@@ -109,7 +112,6 @@ public sealed partial class SnoozeUntilViewModel : ObservableObject
             SnoozeIncludeMicrosoftTasks = SuspendsTriggers && IncludesMicrosoftTasks
         });
 
-        Problem = null;
         IsSnoozing = true;
         try
         {

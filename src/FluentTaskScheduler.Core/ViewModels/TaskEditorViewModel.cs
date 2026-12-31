@@ -336,6 +336,8 @@ public sealed partial class TaskEditorViewModel : ObservableObject
     /// <returns>True when the task was saved; otherwise <see cref="Problems"/> says what is in the way.</returns>
     public async Task<bool> SaveAsync()
     {
+        // A screen reader reads problems out when they appear, and says nothing of those that stay.
+        Problems = "";
         if (!TryBuild(out TaskDraft draft, out List<DraftProblem> problems))
         {
             Problems = string.Join(Environment.NewLine, problems.Select(problem => problem.Message));

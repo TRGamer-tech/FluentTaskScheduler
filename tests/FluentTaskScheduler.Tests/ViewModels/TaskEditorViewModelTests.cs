@@ -380,6 +380,20 @@ public sealed class TaskEditorViewModelTests : IDisposable
         Assert.Null(editor.SavedPath);
     }
 
+    /// <summary>A screen reader reads problems out when they appear, and says nothing of those that stay.</summary>
+    [Fact]
+    public async Task WhatIsStillMissingAtTheNextSave_AppearsAnew()
+    {
+        var editor = Edit(new TaskDraft(), path: null);
+        Assert.False(await editor.SaveAsync());
+        var shown = new List<bool>();
+        editor.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(editor.HasProblems)) shown.Add(editor.HasProblems); };
+
+        Assert.False(await editor.SaveAsync());
+
+        Assert.Equal([false, true], shown);
+    }
+
     [Theory]
     [InlineData(true, "Editor.Error.AccessDenied")]
     [InlineData(false, "Editor.Error.AccessDeniedNotElevated")]

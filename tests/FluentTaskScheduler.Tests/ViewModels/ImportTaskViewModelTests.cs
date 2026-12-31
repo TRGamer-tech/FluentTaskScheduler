@@ -166,6 +166,21 @@ public class ImportTaskViewModelTests
         Assert.Equal("Was there first", _store.Load(@"\Jobs\Backup").Description);
     }
 
+    /// <summary>A screen reader reads a problem out when it appears, and says nothing of one that stays.</summary>
+    [Fact]
+    public async Task ANameStillTakenAtTheNextTry_IsSaidAnew()
+    {
+        _store.Add(@"\Jobs\Backup");
+        var import = Import(Info(TaskAccount.CurrentUser), currentFolder: @"\Jobs");
+        Assert.False(await import.ImportAsync());
+        var shown = new List<bool>();
+        import.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(import.HasProblem)) shown.Add(import.HasProblem); };
+
+        Assert.False(await import.ImportAsync());
+
+        Assert.Equal([false, true], shown);
+    }
+
     [Theory]
     [InlineData(true, "Editor.Error.AccessDenied")]
     [InlineData(false, "Editor.Error.AccessDeniedNotElevated")]
