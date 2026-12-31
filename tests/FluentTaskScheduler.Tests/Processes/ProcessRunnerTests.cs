@@ -231,6 +231,17 @@ public sealed class ProcessRunnerTests
         Assert.True(File.Exists(folder.File("started-here.txt")));
     }
 
+    /// <summary>A program may start another that goes on running, as the action that restarts Explorer does. It must not hold on to the app's folder.</summary>
+    [SkippableFact]
+    public async Task AProgram_StartsInTheSystemFolder_UnlessTheRequestNamesAnother()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), SkipReason);
+
+        await Run("cd");
+
+        Assert.Equal(Environment.SystemDirectory, Assert.Single(Lines).Text, ignoreCase: true);
+    }
+
     [SkippableFact]
     public async Task AProgramThatDoesNotExist_FailsWithTheReasonWindowsGives()
     {

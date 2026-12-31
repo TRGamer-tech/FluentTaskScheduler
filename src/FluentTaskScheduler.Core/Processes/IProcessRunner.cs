@@ -13,8 +13,11 @@ public sealed record ProcessRequest(string FileName, string Arguments = "")
     /// </summary>
     public Encoding OutputEncoding { get; init; } = Encoding.UTF8;
 
-    /// <summary>The folder the program starts in; null for the current folder of this app.</summary>
-    public string? WorkingDirectory { get; init; }
+    /// <summary>
+    /// The folder the program starts in. Never the app's own: the program, or one that it starts and
+    /// leaves running, would hold on to it, and an update could then not replace it.
+    /// </summary>
+    public string WorkingDirectory { get; init; } = Environment.SystemDirectory;
 }
 
 /// <summary>One line a program wrote, as it stands at the moment.</summary>

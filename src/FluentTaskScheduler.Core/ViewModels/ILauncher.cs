@@ -17,7 +17,13 @@ public sealed class ShellLauncher : ILauncher
     {
         try
         {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+            Process.Start(new ProcessStartInfo(target)
+            {
+                UseShellExecute = true,
+                // A program holds on to the folder it was started in. Without one of its own that would be
+                // the app's, which an update could not replace for as long as the program runs.
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+            })?.Dispose();
             return true;
         }
         catch (Win32Exception ex)
