@@ -196,6 +196,30 @@ public class TaskStoreTests
     }
 
     [SkippableFact]
+    public void ATaskForOneParticularNetwork_IsSavedAndReadBack_AlsoOneThatHadNone()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        NetworkProfile network = new RegistryNetworkProfiles().GetAll().FirstOrDefault() ?? new NetworkProfile(Guid.NewGuid(), "Office");
+
+        string created = _store.Save(NewDraft("Created") with { RunOnlyIfNetwork = true, NetworkId = network.Id, NetworkName = network.Name }, sandbox.FolderPath);
+        string changed = _store.Save(NewDraft("Changed"), sandbox.FolderPath);
+        TaskDraft loaded = _store.Load(changed);
+        _store.Save(loaded with { RunOnlyIfNetwork = true, NetworkId = network.Id, NetworkName = network.Name }, sandbox.FolderPath, changed, loaded: loaded);
+
+        foreach (string path in new[] { created, changed })
+        {
+            _out.WriteLine(Regex.Match(_store.Export(path), "<NetworkSettings>.*</NetworkSettings>", RegexOptions.Singleline).Value);
+            TaskDraft saved = _store.Load(path);
+            Assert.Equal((true, network.Id, network.Name), (saved.RunOnlyIfNetwork, saved.NetworkId, saved.NetworkName));
+        }
+
+        _store.Save(_store.Load(changed) with { NetworkId = Guid.Empty, NetworkName = "" }, sandbox.FolderPath, changed);
+        TaskDraft anyNetwork = _store.Load(changed);
+        Assert.Equal((true, Guid.Empty, ""), (anyNetwork.RunOnlyIfNetwork, anyNetwork.NetworkId, anyNetwork.NetworkName));
+    }
+
+    [SkippableFact]
     public void ANewTask_NeverReplacesATaskOfTheSameName()
     {
         Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
