@@ -36,6 +36,12 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
     /// </summary>
     private static readonly TimeSpan HeadStart = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// How late an alarm may go off if the computer slept at its moment. Windows makes up for a
+    /// missed start only if the trigger has an end, some ten minutes after it is back.
+    /// </summary>
+    private static readonly TimeSpan LongestDelay = TimeSpan.FromDays(365);
+
     private const char Separator = '|'; // no path of a task can contain it
 
     /// <summary>What the names of this copy's alarms begin with.</summary>
@@ -160,7 +166,11 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
         definition.RegistrationInfo.Documentation = tasks;
 
         string user = TaskAccounts.CurrentUserName;
-        if (!alarm.AtSignIn) definition.Triggers.Add(new TimeTrigger { StartBoundary = (alarm.NotBefore!.Value + HeadStart).UtcDateTime });
+        if (!alarm.AtSignIn)
+        {
+            DateTime start = (alarm.NotBefore!.Value + HeadStart).UtcDateTime;
+            definition.Triggers.Add(new TimeTrigger { StartBoundary = start, EndBoundary = start + LongestDelay });
+        }
         // For a timed snooze as well: nothing runs for a user who is signed out when it ends.
         var signIn = new LogonTrigger { UserId = user, Delay = HeadStart };
         // Where both are waited for, a sign-in that comes first counts: the script then leaves the rest to the clock.
@@ -194,7 +204,8 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
         // Signed in, but too early: from now on this is a timed alarm like any other.
         string onlySignedIn = alarm is { AtSignIn: true, NotBefore: { } moment }
             ? $"if ([DateTimeOffset]::Now -lt [DateTimeOffset]::Parse('{Boundary(moment)}', [Globalization.CultureInfo]::InvariantCulture)) {{ "
-              + $"$d.Triggers.Item(1).StartBoundary = '{Boundary(moment)}'; $t = $d.Triggers.Create(1); $t.StartBoundary = '{Boundary(moment + HeadStart)}'; {Update} exit }}"
+              + $"$d.Triggers.Item(1).StartBoundary = '{Boundary(moment)}'; $t = $d.Triggers.Create(1); "
+              + $"$t.StartBoundary = '{Boundary(moment + HeadStart)}'; $t.EndBoundary = '{Boundary(moment + HeadStart + LongestDelay)}'; {Update} exit }}"
             : "";
 
         return string.Join(' ',

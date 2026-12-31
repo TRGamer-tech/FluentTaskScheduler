@@ -195,11 +195,12 @@ records task history, it adds runs as they happen. `F5` reads everything again.
 - A banner on the task list, a Snoozed badge and filter, the icon in the notification area and the
   dashboard show what is snoozed and which starts were refused.
 - The app ends a snooze while it runs, also from the notification area. For tasks it disabled, Windows
-  does so if the app is closed or was uninstalled: about a minute after the snooze ends, or after the
-  next sign-in if you are signed out or the computer is off by then. For that the app registers a
-  hidden task in the folder `\FluentTaskScheduler Snooze` of the Task Scheduler, which it does not
-  list, and which is deleted when the snooze is over. Should Windows refuse that task, the log says so,
-  and the snooze ends at the next start of the app.
+  does so if the app is closed or was uninstalled: about a minute after the snooze ends, some ten
+  minutes after the computer wakes up if it slept through that, or after the next sign-in if you are
+  signed out or the computer is off by then. For that the app registers a hidden task in the folder
+  `\FluentTaskScheduler Snooze` of the Task Scheduler, which it does not list, and which is deleted
+  when the snooze is over. Should Windows refuse that task, the log says so, and the snooze ends at
+  the next start of the app.
 
 ### Quick actions
 Six maintenance commands, one click each: flush the DNS cache, clear the temp folder, restart

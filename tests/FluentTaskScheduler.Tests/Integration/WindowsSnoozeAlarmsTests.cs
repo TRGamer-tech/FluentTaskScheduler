@@ -108,6 +108,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
 
         ScheduledTask timed = Assert.Single(Registered(service, copy), task => TasksOf(task) == @"\A");
         AssertStarts(timed, moment.AddMinutes(1), moment);
+        AssertIsMadeUpFor(timed);
         Assert.Equal([TaskTriggerType.Time, TaskTriggerType.Logon], timed.Definition.Triggers.Select(trigger => trigger.TriggerType));
 
         ScheduledTask signIn = Assert.Single(Registered(service, copy), task => TasksOf(task) == @"\B");
@@ -133,6 +134,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
 
         Assert.True(Eventually(() => Registered(sandbox.Service, copy) is [{ Definition.Triggers.Count: 2 }]), "The alarm does not wait for its moment after the sign-in.");
         AssertStarts(Assert.Single(Registered(sandbox.Service, copy)), moment, moment.AddMinutes(1));
+        AssertIsMadeUpFor(Assert.Single(Registered(sandbox.Service, copy)));
         Assert.False(sandbox.Service.GetTask(task.Path).Enabled, "The sign-in alone ended the snooze.");
     }
 
@@ -204,6 +206,14 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
         string[] starts = [.. Regex.Matches(alarm.Xml, "<StartBoundary>(.*?)</StartBoundary>").Select(match => match.Groups[1].Value)];
         Assert.All(starts, start => Assert.Matches(@"(Z|[+-]\d\d:\d\d)$", start));
         Assert.Equal(expected, starts.Select(start => DateTimeOffset.Parse(start, CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>Of the starts that the computer slept through, Windows makes up for those of a trigger that has an end.</summary>
+    private static void AssertIsMadeUpFor(ScheduledTask alarm)
+    {
+        Assert.True(alarm.Definition.Settings.StartWhenAvailable);
+        TimeTrigger trigger = Assert.Single(alarm.Definition.Triggers.OfType<TimeTrigger>());
+        Assert.InRange(trigger.EndBoundary, trigger.StartBoundary.AddDays(300), trigger.StartBoundary.AddDays(400));
     }
 
     private static bool Eventually(Func<bool> condition)

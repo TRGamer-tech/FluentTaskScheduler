@@ -506,4 +506,13 @@ public sealed class SnoozeAlarmTests : SnoozeTestBase
         Assert.DoesNotContain('\n', script);
         Assert.InRange(script.Length, 1, 4000);
     }
+
+    /// <summary>Windows starts an alarm that the computer slept through later on, but only if its trigger has an end.</summary>
+    [Fact]
+    public void TheMomentAnAlarmGoesOnToWaitFor_HasAnEnd()
+    {
+        string script = WindowsSnoozeAlarms.Script("EndSnooze-0123456789AB-SignIn-20260310T090000000Z", new SnoozeAlarm(Start, AtSignIn: true, [Backup]));
+
+        Assert.Contains("$t.StartBoundary = '2026-03-10T09:01:00Z'; $t.EndBoundary = '2027-03-10T09:01:00Z';", script);
+    }
 }
