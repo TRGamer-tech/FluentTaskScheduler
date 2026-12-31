@@ -201,6 +201,18 @@ public class TriggerViewModelTests
         Assert.Null(withoutEnd.End);
     }
 
+    /// <summary>The start of a trigger is the day it began, which for most tasks is years ago.</summary>
+    [Theory]
+    [InlineData("2019-03-01T07:00", "2032-05-06")]
+    [InlineData("2040-03-01T07:00", "2041-03-01")]
+    public void TheExpirySuggested_IsAYearFromToday_OrFromALaterStart(string start, string expected)
+    {
+        var trigger = new TriggerViewModel(new TriggerDraft { Type = TriggerType.Daily, SourceIndex = 0, Start = DateTime.Parse(start) }, Now) { Expires = true };
+
+        Assert.True(trigger.TryBuild(out TriggerDraft built, out _));
+        Assert.Equal(DateTime.Parse(expected), built.End);
+    }
+
     [Theory]
     [InlineData("15m", "", 15, 0)]
     [InlineData("1h", "1d", 60, 1440)]

@@ -49,7 +49,8 @@ public sealed partial class TriggerViewModel : ObservableObject
         _startDate = new DateTimeOffset(start.Date);
         _startTime = start.TimeOfDay;
         _expires = source.End is not null;
-        DateTime end = source.End ?? start.Date.AddYears(1);
+        // Counted from today for a trigger that began long ago: an expiry in the past would end it.
+        DateTime end = source.End ?? (start > now ? start : now).Date.AddYears(1);
         _endDate = new DateTimeOffset(end.Date);
         _endTime = end.TimeOfDay;
 
