@@ -215,7 +215,10 @@ public sealed class DialogAccessibilityTests(AccessibilityApp shared) : IDisposa
         AccessibilityScan.AssertNothingFound("An error message", app.ScanPageByPage(WindowPart.Dialog, "error-message", MessageScroller));
     }
 
-    /// <summary>What a dialog scrolls its text with when the window is too small for it: a part of every dialog.</summary>
+    /// <summary>
+    /// What holds the title and the content of a dialog, a part of every dialog. It is a scroll viewer
+    /// that never scrolls: content that can get too long for the window brings one of its own.
+    /// </summary>
     private const string MessageScroller = "ContentScrollViewer";
 
     /// <summary>

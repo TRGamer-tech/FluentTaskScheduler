@@ -48,7 +48,7 @@ public sealed class DialogService(WindowContext window) : IDialogService
     public Task ShowMessageAsync(string title, string message) => ShowAsync(new ContentDialog
     {
         Title = title,
-        Content = Text(message),
+        Content = Text(title, message),
         CloseButtonText = Loc.Get("Dialog.Common.OK"),
         DefaultButton = ContentDialogButton.Close
     });
@@ -60,7 +60,7 @@ public sealed class DialogService(WindowContext window) : IDialogService
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = Text(message),
+            Content = Text(title, message),
             PrimaryButtonText = confirmText,
             CloseButtonText = declineText ?? Loc.Get("Dialog.Common.Cancel"),
             // Enter must not carry out something that cannot be undone.
@@ -85,10 +85,28 @@ public sealed class DialogService(WindowContext window) : IDialogService
         return await ShowAsync(dialog) == ContentDialogResult.Primary && input.Text.Trim() is { Length: > 0 } text ? text : null;
     }
 
-    private static TextBlock Text(string message) => new()
+    /// <summary>
+    /// The text of a message, which scrolls if it is too long for the window. A dialog only cuts off
+    /// what it has no room for, and a message can have a line for each of many tasks.
+    /// </summary>
+    private static ScrollViewer Text(string title, string message)
     {
-        Text = message,
-        TextWrapping = TextWrapping.Wrap,
-        IsTextSelectionEnabled = true
-    };
+        var scroller = new ScrollViewer
+        {
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            // The scroll bar has its place in the margin of the dialog, next to the text.
+            Margin = new Thickness(0, 0, -16, 0),
+            Padding = new Thickness(0, 0, 16, 0)
+        };
+        AutomationProperties.SetName(scroller, title);
+        // The keyboard scrolls what has the focus, so a text that scrolls has to take it. One that
+        // does not would only be in the way of the Tab key.
+        scroller.RegisterPropertyChangedCallback(ScrollViewer.ScrollableHeightProperty, static (sender, _) =>
+        {
+            var text = (ScrollViewer)sender;
+            text.IsTabStop = text.ScrollableHeight > 0;
+        });
+        return scroller;
+    }
 }
