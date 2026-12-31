@@ -75,6 +75,13 @@ public sealed partial class ShellPage : Page, IShellNavigator
     /// <summary>Tag of the page that is showing.</summary>
     public string CurrentPage { get; private set; } = "";
 
+    /// <summary>False while the window is minimized or hidden in the notification area. The task list does not keep itself up to date then.</summary>
+    public bool IsOnScreen
+    {
+        get => _tasks.IsOnScreen;
+        set => _tasks.IsOnScreen = value;
+    }
+
     /// <summary>
     /// Shows the page with the given tag in a window that has just been built. The task list shows
     /// what the user chose last, in this window or another: the tasks of one folder, or of all.

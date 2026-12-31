@@ -78,6 +78,8 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
             if (!entry.IsHidden && settings.Current is { EnableTrayIcon: true, MinimizeToTray: true }
                 && sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }) Hide(entry);
         };
+        window.AppWindow.Changed += (sender, _) => entry.Shell.IsOnScreen =
+            sender.IsVisible && sender.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
         window.Closed += (_, _) =>
         {

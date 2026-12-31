@@ -1121,6 +1121,74 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Contains(@"\New", Shown);
     }
 
+    [Fact]
+    public async Task WhileItsWindowIsAway_TheListIsNotReadAgain_AndWhatChangedShowsWhenTheWindowIsBack()
+    {
+        await _tasks.ReloadAsync();
+
+        _tasks.IsOnScreen = false;
+        _store.Add(@"\New");
+        _stream.Change(Change(@"\New", TaskChangeKind.Registered));
+        await AfterTheReloadDelayAsync();
+        _stream.Change(Change(@"\New", TaskChangeKind.Updated));
+        await AfterTheReloadDelayAsync();
+        Assert.Equal(1, _store.Listings);
+
+        _tasks.IsOnScreen = true;
+        await _tasks.PendingReads;
+        Assert.Contains(@"\New", Shown);
+
+        await AfterTheReloadDelayAsync();
+        Assert.Equal(2, _store.Listings);
+    }
+
+    [Fact]
+    public async Task AChangeReportedJustBeforeTheWindowGoesAway_IsReadOnce_WhenTheWindowIsBack()
+    {
+        await _tasks.ReloadAsync();
+
+        _stream.Change(Change(@"\Backup", TaskChangeKind.Updated));
+        _tasks.IsOnScreen = false;
+        _tasks.IsOnScreen = true;
+        await AfterTheReloadDelayAsync();
+
+        Assert.Equal(2, _store.Listings);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public async Task AWindowThatIsBack_ReadsTheTasksAgain_IfNothingWouldHaveReportedAChange(bool isListening, int listings)
+    {
+        _stream.IsListening = isListening;
+        await _tasks.ReloadAsync();
+
+        _tasks.IsOnScreen = false;
+        _tasks.IsOnScreen = true;
+        await AfterTheReloadDelayAsync();
+
+        Assert.Equal(listings, _store.Listings);
+        Assert.False(_tasks.IsLoading);
+    }
+
+    /// <summary>Once at the start: the window is reported as shown when the list has begun to read the tasks already.</summary>
+    [Fact]
+    public async Task AWindowThatIsShownWhileTheTasksAreBeingRead_DoesNotReadThemTwice()
+    {
+        _stream.IsListening = false;
+        _tasks.IsOnScreen = false;
+        using var release = new ManualResetEventSlim();
+        _store.Listed = () => release.Wait(TimeSpan.FromSeconds(30));
+        Task reload = _tasks.ReloadAsync();
+
+        _tasks.IsOnScreen = true;
+        release.Set();
+        await reload;
+        await AfterTheReloadDelayAsync();
+
+        Assert.Equal(1, _store.Listings);
+    }
+
     private static SnoozeState Snoozing(string[] ownSnoozes, string[] suspendedByAll) => new()
     {
         Global = suspendedByAll.Length > 0 ? new GlobalSnooze(SnoozeWindow.UntilRestart, SuspendsTriggers: true, [.. suspendedByAll]) : null,
@@ -1312,6 +1380,9 @@ public sealed class TasksViewModelTests : IDisposable
 
         _stream.Start(FakeTaskEventStream.Running(@"\Backup"));
         _stream.Change(Change(@"\New", TaskChangeKind.Registered));
+        _stream.IsListening = false;
+        _tasks.IsOnScreen = false;
+        _tasks.IsOnScreen = true;
         _snoozeService.Publish(Snoozing(ownSnoozes: [@"\Backup"], suspendedByAll: []));
         await AfterTheReloadDelayAsync();
 

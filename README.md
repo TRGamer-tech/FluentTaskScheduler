@@ -329,9 +329,9 @@ if ($LASTEXITCODE -ne 0) { throw "The task was not started." }
 
 Windows records what its tasks do only while the history log of the Task Scheduler is switched on,
 and Windows comes with it switched off. Without it, the details and the dashboard show no new runs,
-the task list does not notice changes made by other programs, and completion actions and the
-execution history log stand still. The details of a task and the dashboard offer to switch it on,
-which needs administrator rights. From an elevated prompt:
+the task list shows what other programs change only once you refresh it or bring its window back to
+the screen, and completion actions and the execution history log stand still. The details of a task
+and the dashboard offer to switch it on, which needs administrator rights. From an elevated prompt:
 
 ```
 wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true

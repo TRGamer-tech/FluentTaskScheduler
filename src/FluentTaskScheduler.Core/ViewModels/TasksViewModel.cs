@@ -41,7 +41,8 @@ public enum TaskStatusFilter
 /// appear, change and disappear. While the log is off, the list is as current as its last reload,
 /// except for what the app does itself: a task enabled or disabled from here is read again, one
 /// started or stopped from here is asked about until it has settled and then read again, and the
-/// tasks a snooze disabled or enabled are read again once the snooze is done with them.
+/// tasks a snooze disabled or enabled are read again once the snooze is done with them. A window
+/// that was away reloads the list when it comes back.
 /// </remarks>
 public sealed partial class TasksViewModel : ObservableObject, IDisposable
 {
@@ -157,6 +158,27 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     public string SortDescription => Sort == TaskSort.None
         ? Loc.Get("Main.Toolbar.SortButton")
         : Loc.Format("Main.Toolbar.SortedByFormat", Loc.Get("Main.Sort." + Sort), Loc.Get(SortAscending ? "Main.Sort.Ascending" : "Main.Sort.Descending"));
+
+    private bool _isOnScreen = true;
+
+    /// <summary>
+    /// False while the window is minimized or hidden in the notification area, where nobody sees the
+    /// list. It is reloaded once the window is back instead: if changes were reported meanwhile, or
+    /// if none would have been because the history log is off.
+    /// </summary>
+    public bool IsOnScreen
+    {
+        get => _isOnScreen;
+        set
+        {
+            if (value == _isOnScreen) return;
+            _isOnScreen = value;
+            if (!value) return;
+
+            _reloadPlanned |= !_stream.IsListening && !IsLoading;
+            ReloadAfterChange();
+        }
+    }
 
     /// <summary>
     /// False for a process without administrator rights: Windows then only lists the tasks this
@@ -541,9 +563,10 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
 
     private void ReloadAfterChange()
     {
+        if (_disposed || !_reloadPlanned || !IsOnScreen) return;
         _reloadPlanned = false;
         // No progress bar for this one: nobody asked for it, and it happens while the list is in use.
-        if (!_disposed) _ = _reads.Enqueue(LoadAsync);
+        _ = _reads.Enqueue(LoadAsync);
     }
 
     private async Task LoadAsync()
