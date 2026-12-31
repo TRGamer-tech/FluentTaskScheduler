@@ -45,6 +45,10 @@ public sealed class DataFolderMove
     private readonly List<DataFolderMoveFailure> _failures = [];
     private int _moved;
 
+    // Another program, a virus scanner for one, can have a file open, as a rule for moments only. The
+    // app has no window yet, so all files together may hold it up for this many times 100 ms.
+    private int _waitsLeft = 20;
+
     private DataFolderMove()
     {
     }
@@ -133,17 +137,26 @@ public sealed class DataFolderMove
 
     private void MoveFile(string source, string target)
     {
-        if (Path.Exists(target)) return;
+        while (!Path.Exists(target))
+        {
+            try
+            {
+                File.Move(source, target);
+                _moved++;
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // An instance that started at the same moment may have been quicker; that is no failure.
+                if (!File.Exists(source)) return;
 
-        try
-        {
-            File.Move(source, target);
-            _moved++;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // An instance that started at the same moment may have been quicker; that is no failure.
-            if (File.Exists(source) && !Path.Exists(target)) _failures.Add(new DataFolderMoveFailure(source, ex));
+                if (ex is not IOException || _waitsLeft-- <= 0)
+                {
+                    if (!Path.Exists(target)) _failures.Add(new DataFolderMoveFailure(source, ex));
+                    return;
+                }
+                Thread.Sleep(100);
+            }
         }
     }
 

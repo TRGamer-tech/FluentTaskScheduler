@@ -288,6 +288,22 @@ public sealed class DataFolderMoveTests : IDisposable
         Assert.False(Directory.Exists(Old));
     }
 
+    /// <summary>Settings that stay behind stay for good: the app starts without them and writes new ones into the new folder.</summary>
+    [SkippableFact]
+    public void AFileThatIsInUseForAMoment_ArrivesAllTheSame()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "only Windows keeps a file that is open elsewhere from being moved");
+        Write(Old, ["settings.json", "snooze.json"], "old");
+        var other = new FileStream(Path.Combine(Old, "settings.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var closing = new Timer(_ => other.Dispose(), null, dueTime: 500, Timeout.Infinite);
+
+        DataFolderMoveReport report = DataFolderMove.Run(Old, New);
+
+        Assert.Empty(report.Failures);
+        Assert.Equal(["settings.json: old", "snooze.json: old"], Content(New));
+        Assert.False(Directory.Exists(Old));
+    }
+
     [Fact]
     public void StartsAtTheSameMoment_BringEverythingOver_AndReportNoFailure()
     {
