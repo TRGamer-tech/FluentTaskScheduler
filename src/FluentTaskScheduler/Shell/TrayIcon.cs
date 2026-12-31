@@ -140,22 +140,24 @@ internal sealed class TrayIcon : IDisposable
         nint menu = CreatePopupMenu();
         foreach (TrayMenuItem item in items)
         {
-            if (item.Text.Length == 0)
+            // A menu shows no single ampersand: it underlines the character after it. Two show as one.
+            string text = item.Text.Replace("&", "&&");
+            if (text.Length == 0)
             {
                 AppendMenuW(menu, MF_SEPARATOR, 0, null);
             }
             else if (item.Children is { } children)
             {
-                AppendMenuW(menu, MF_POPUP, (nuint)BuildMenu(children, actions), item.Text);
+                AppendMenuW(menu, MF_POPUP, (nuint)BuildMenu(children, actions), text);
             }
             else if (item.Invoke is { } invoke)
             {
                 actions.Add(invoke);
-                AppendMenuW(menu, MF_STRING, (nuint)actions.Count, item.Text);
+                AppendMenuW(menu, MF_STRING, (nuint)actions.Count, text);
             }
             else
             {
-                AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, item.Text);
+                AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, text);
             }
         }
         return menu;
