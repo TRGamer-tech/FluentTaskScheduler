@@ -116,6 +116,9 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     /// <summary>The tasks to show, in the order to show them.</summary>
     public ObservableCollection<TaskRow> Tasks { get; } = [];
 
+    /// <summary>The control that shows <see cref="Tasks"/>, for as long as there is one.</summary>
+    public IListControl? ListControl { get; set; }
+
     [ObservableProperty] private bool _isLoading;
 
     /// <summary>Why the tasks could not be loaded, if they could not.</summary>
@@ -641,7 +644,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Brings <see cref="Tasks"/> in line with the filters and the sort order, moving as few rows as possible.</summary>
-    private void Refilter() => Tasks.SyncWith(Ordered(_storeOrder.Select(path => _all[path]).Where(Matches)).ToList());
+    private void Refilter() => Tasks.SyncWith(Ordered(_storeOrder.Select(path => _all[path]).Where(Matches)).ToList(), ListControl);
 
     private bool Matches(TaskRow row)
     {

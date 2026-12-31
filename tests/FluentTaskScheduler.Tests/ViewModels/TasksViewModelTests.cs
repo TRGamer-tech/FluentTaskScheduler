@@ -183,6 +183,29 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal([@"\Backup", @"\Reports\Monthly", @"\Reports\Weekly", @"\cleanup"], Shown);
     }
 
+    /// <summary>Sorted by status, a task that is enabled or disabled goes past others, and what is selected must not change by that.</summary>
+    [Fact]
+    public async Task ATaskThatChangesPlace_LeavesTheSelectionAsItIs()
+    {
+        await _tasks.ReloadAsync();
+        _tasks.SortByCommand.Execute(TaskSort.Status);
+        Assert.Equal([@"\Backup", @"\Reports\Weekly", @"\cleanup", @"\Reports\Monthly"], Shown);
+        var control = new FakeListControl(_tasks.Tasks);
+        control.SelectionChanged += rows => _tasks.Select([.. rows.Cast<TaskRow>()]);
+        _tasks.ListControl = control;
+        control.SelectedItems.Add(Row(@"\Backup"));
+        control.SelectedItems.Add(Row(@"\Reports\Weekly"));
+        control.FocusedItem = Row(@"\Backup");
+
+        await _tasks.SetEnabledAsync(Row(@"\Backup"), false);
+
+        Assert.Equal([@"\Reports\Weekly", @"\cleanup", @"\Backup", @"\Reports\Monthly"], Shown);
+        Assert.Equal([@"\Backup", @"\Reports\Weekly"], control.SelectedItems.Cast<TaskRow>().Select(row => row.Path).Order());
+        Assert.Equal([@"\Reports\Weekly", @"\Backup"], _tasks.Tasks.Where(row => row.IsSelected).Select(row => row.Path));
+        Assert.True(_tasks.HasSeveralSelected);
+        Assert.Same(Row(@"\Backup"), control.FocusedItem);
+    }
+
     [Fact]
     public async Task SortingByNextRun_PutsTasksWithoutOneLast_BothWays()
     {

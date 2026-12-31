@@ -1,4 +1,5 @@
 using System.Globalization;
+using FluentTaskScheduler.Controls;
 using FluentTaskScheduler.Dialogs;
 using FluentTaskScheduler.Localization;
 using FluentTaskScheduler.Scheduling;
@@ -27,6 +28,7 @@ public sealed partial class TasksPage : Page
         _details = details;
         _dialogs = dialogs;
         InitializeComponent();
+        ViewModel.ListControl = new ListViewControl(TaskList);
 
         // Not only once the page is on screen: Task Scheduler takes its time to list the tasks, and
         // can do so while the window is still being built.
