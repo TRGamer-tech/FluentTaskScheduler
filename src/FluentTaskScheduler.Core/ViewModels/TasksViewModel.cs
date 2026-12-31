@@ -45,7 +45,10 @@ public enum TaskStatusFilter
 public sealed partial class TasksViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan LongestWatch = TimeSpan.FromMinutes(10);
+
+    /// <summary>A run that is this old can go on for hours, or for good, and is asked about less often from then on.</summary>
+    private static readonly TimeSpan LongRun = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LongRunWatchInterval = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// How long the list waits after a task was reported as changed before it reads the tasks
@@ -693,7 +696,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     }
 
     // After a start or a stop the state changes without the app doing anything more. Until it has
-    // settled, the task is asked about every two seconds; all watched tasks share one timer.
+    // settled, the task is asked about every two seconds, or every minute once it has been running
+    // for long; all watched tasks share one timer.
     private void Watch(string path)
     {
         _watched[path] = _time.GetUtcNow();
@@ -737,14 +741,17 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             }
 
             row.State = state;
-            bool watchedTooLong = _watched.TryGetValue(path, out DateTimeOffset since) && _time.GetUtcNow() - since > LongestWatch;
-            if (state == TaskRowState.Running && !watchedTooLong) continue;
+            if (state == TaskRowState.Running) continue;
 
             row.IsRunning = false;
             _watched.Remove(path);
         }
 
-        if (_watched.Count == 0) _watchTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        DateTimeOffset now = _time.GetUtcNow();
+        TimeSpan next = _watched.Count == 0 ? Timeout.InfiniteTimeSpan
+            : _watched.Values.All(since => now - since > LongRun) ? LongRunWatchInterval
+            : WatchInterval;
+        _watchTimer.Change(next, next);
         if ((TaskStatusFilter)StatusFilterIndex != TaskStatusFilter.All || Sort == TaskSort.Status) Refilter();
     }
 

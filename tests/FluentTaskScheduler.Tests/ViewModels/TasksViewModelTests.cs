@@ -307,18 +307,54 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal(TaskRowState.Ready, backup.State);
     }
 
+    /// <summary>
+    /// While Windows records no history, nothing but the watch notices that a run is over. The ticks
+    /// of its timer wait here for a UI thread that is busy, where they can be counted.
+    /// </summary>
     [Fact]
-    public async Task ATaskThatRunsForever_IsNotWatchedForever()
+    public async Task ATaskThatRunsForLong_IsAskedAboutOnceAMinute_UntilItIsDone()
     {
-        await _tasks.ReloadAsync();
-        TaskRow backup = Row(@"\Backup");
-        await _tasks.RunCommand.ExecuteAsync(backup);
-
+        _tasks.Dispose();
+        var ui = new BusyUiThread();
+        using TasksViewModel tasks = NewViewModel(ui);
+        await tasks.ReloadAsync();
+        TaskRow backup = tasks.Find(@"\Backup")!;
+        await tasks.RunCommand.ExecuteAsync(backup);
         _time.Advance(TimeSpan.FromMinutes(11));
-        await _tasks.CheckWatchedAsync();
-
-        Assert.False(backup.IsRunning);
+        ui.RunPosted();
+        await tasks.CheckWatchedAsync();
         Assert.Equal(TaskRowState.Running, backup.State);
+
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(60, ui.PostedCount);
+
+        _store.Finish(@"\Backup");
+        ui.RunPosted();
+        await tasks.CheckWatchedAsync();
+        Assert.False(backup.IsRunning);
+        Assert.Equal(TaskRowState.Ready, backup.State);
+
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(0, ui.PostedCount);
+    }
+
+    [Fact]
+    public async Task WhileATaskRunsForLong_ATaskStartedMeanwhile_IsAskedAboutEveryTwoSeconds()
+    {
+        _tasks.Dispose();
+        var ui = new BusyUiThread();
+        using TasksViewModel tasks = NewViewModel(ui);
+        await tasks.ReloadAsync();
+        await tasks.RunCommand.ExecuteAsync(tasks.Find(@"\Backup"));
+        _time.Advance(TimeSpan.FromMinutes(11));
+        ui.RunPosted();
+        await tasks.CheckWatchedAsync();
+
+        await tasks.RunCommand.ExecuteAsync(tasks.Find(@"\cleanup"));
+        await tasks.CheckWatchedAsync();
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(30, ui.PostedCount);
     }
 
     [Fact]
