@@ -325,6 +325,17 @@ public sealed class TaskDetailsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Copy_WithoutAnyEvent_LeavesTheClipboardAlone()
+    {
+        await _details.LoadHistoryAsync();
+        _clipboard.SetText("copied before");
+
+        _details.CopyCommand.Execute(null);
+
+        Assert.Equal("copied before", _clipboard.Text);
+    }
+
+    [Fact]
     public async Task Copy_WhileAnotherProgramHoldsTheClipboard_SaysThatNothingWasCopied()
     {
         _history.Events.AddRange(Succeeded);

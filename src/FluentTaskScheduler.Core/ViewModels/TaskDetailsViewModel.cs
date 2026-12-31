@@ -361,10 +361,11 @@ public sealed partial class TaskDetailsViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Puts the listed events on the clipboard, one line each, columns separated by tabs.</summary>
+    /// <summary>Puts the listed events on the clipboard, one line each, columns separated by tabs. Without any, the clipboard keeps what it has.</summary>
     [RelayCommand]
     private void Copy()
     {
+        if (Entries.Count == 0) return;
         if (!_clipboard.SetText(string.Join(Environment.NewLine, Entries.Select(entry => $"{entry.Time}\t{entry.Label}\t{entry.Details}"))))
             Problem = Loc.Get("Clipboard.Busy");
     }
