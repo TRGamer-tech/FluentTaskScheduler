@@ -28,6 +28,10 @@ public sealed partial class TaskDetailsDialog : ContentDialog
         ViewModel = viewModel;
         InitializeComponent();
         Opened += async (_, _) => await ViewModel.LoadAsync();
+
+        // The dialog follows the task's row in the list, which stays when the dialog goes. The row would
+        // keep all that was shown here in memory, the history above all.
+        Closed += (_, _) => Bindings.StopTracking();
     }
 
     public TaskDetailsViewModel ViewModel { get; }
