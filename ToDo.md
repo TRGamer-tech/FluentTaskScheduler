@@ -28,6 +28,74 @@
 
 ## [Unreleased]
 
+### Updates and installation
+- After an update of an app that is installed for all users, only administrators can change its
+  files, as right after the installation. The update also puts right what an earlier one left behind.
+- An update is also found when the computer was offline as the app started, or when a download
+  stopped moving. The app tries again after a minute, ten minutes and an hour.
+- A program or script started from the app no longer keeps an update from being installed.
+- Uninstalling an app that was installed for all users removes the updates it had downloaded.
+
+### Editing tasks
+- Saving a task writes only what you changed. What a snooze or another program changed while the
+  editor was open stays, and if both changed the triggers or the actions, the editor says so.
+- A task keeps its access rights when it is renamed or moved, and moving it no longer starts a task
+  that runs whenever it is registered.
+- A task of a domain account stays with it although a local account has the same name.
+- A task of another user that runs without a stored password can be changed. Windows wants the
+  password for that, and the editor now asks for it.
+- A task that needs a password no longer keeps the rest of its folder from being renamed.
+- A task you may not read is no longer taken for deleted.
+- Tasks that wait for an idle computer without saying how long can be edited, and so can those that
+  also start on a state change inside Windows.
+- Triggers: the last week can be taken off a monthly one, "every 90s" is no longer saved as every
+  minute, a new type keeps the id and the time limit, and the suggested expiry is never in the past.
+- Arguments of several lines are shown and kept.
+- Text left in the box of an option that is off no longer keeps a task from being saved.
+- Enter saves the number typed right before it.
+- Task files in UTF-8 can be imported, and the import shows what is in its way.
+
+### Task list and folders
+- With the history of Windows switched off, the list also shows what became of a task you started,
+  stopped or changed, and it is read again when the window comes back to the screen.
+- Selected tasks stay selected when the sorted list changes its order.
+- The menu key and Shift+F10 open the menu of the selected task, and the keys of the list work at
+  once for a task that the dashboard leads to.
+- A click on a category filters the list and no longer opens the task as well.
+- Ctrl+R held down starts the selected tasks once instead of over and over.
+- The pane keeps up with the folder tree, and in a narrow window it closes after a click on a folder.
+- A task whose schedule is switched off no longer shows a next run.
+- The run figures in the details cover the whole period and not only the newest 500 events.
+- A message with a line for each of many tasks can be read to its end.
+
+### Snoozing and reminders
+- A snoozed task that you enable, disable or delete is no longer snoozed and stays the way you left
+  it.
+- A snoozed task that the app cannot see, for example without administrator rights, is not left
+  disabled for good, and it is no longer reported as disabled once Windows has enabled it.
+- A snooze that ends while the computer sleeps is over soon after it wakes up.
+- Reminders are on time after the computer has slept, and a task with a random delay is announced
+  once instead of again and again.
+
+### Command line
+- `--run`, `--enable` and `--disable` refuse more than one path. A path with spaces and without
+  quotes could start or disable a task that was not meant.
+
+### Settings, scripts and windows
+- A script you have not saved is back in the editor after the app was closed or restarted.
+- Settings that cannot be read when the app starts, as another program has the file open, are no
+  longer replaced by the defaults. They apply as soon as they can be read.
+- A power cut right after a change no longer costs you your settings or scripts.
+- Importing settings changes only what the file mentions.
+- Copies of scripts that were running when the app ended no longer stay in the data folder.
+- A window that is asked for comes to the front, on a display that is there, and the app ends with
+  all of its windows, also when there are three or more.
+- Screen readers announce a problem again when a second try fails.
+
+### Speed
+- The app starts faster. On the computers that build it, the list can be used after 0.9 instead of
+  1.3 seconds with an x64 processor, and after 1.7 instead of 2.3 with ARM64.
+
 ## [V2.0.1] - 2026-12-30
 
 - A snooze ends on time although the app is closed, and also after it was uninstalled. For every end of
