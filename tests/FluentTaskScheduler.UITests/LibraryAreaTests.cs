@@ -98,6 +98,32 @@ public class ScriptEditorTests
         Assert.Equal("Write-Output 'fts-unsaved'", app.Require("ScriptEditorText").AsTextBox().Text.Trim());
     }
 
+    /// <summary>
+    /// The app ends to start again as administrator, which a script may turn out to need, and what is
+    /// in the editor must not end with it. The copy of a script that was still running then must.
+    /// </summary>
+    [Fact]
+    public void AScriptNotSavedYet_IsBackInTheEditor_WhenTheAppHasEndedAndStartsAgain()
+    {
+        const string script = "Write-Output 'fts-unsaved'";
+        using var before = AppSession.Launch("script-unsaved");
+        before.Require("NavScriptEditor").Press();
+        before.Require("ScriptEditorText").AsTextBox().Text = script;
+        Assert.True(before.Find(e => e.AutomationId == "ScriptEditorRun" && e.IsEnabled, 10000) != null, "The editor did not take the script.");
+        before.EndTheApp();
+        string copy = Path.Combine(before.DataDir, $"script-run-{Guid.NewGuid():N}.ps1");
+        File.WriteAllText(copy, script);
+
+        using var app = AppSession.Launch("script-unsaved-again", after: before);
+        app.Require("NavScriptEditor").Press();
+        string shown = "";
+        bool isBack = AppSession.Eventually(() => (shown = app.Require("ScriptEditorText").AsTextBox().Text.Trim()) == script);
+        app.Snapshot("editor");
+
+        Assert.True(isBack, $"The editor shows \"{shown}\" instead of the script.");
+        Assert.True(AppSession.Eventually(() => !File.Exists(copy)), "The copy that an earlier instance ran the script from is still there.");
+    }
+
     [Fact]
     public void AScriptThatIsRunning_RunsOn_WhenAnotherLanguageBuildsThePagesAnew()
     {

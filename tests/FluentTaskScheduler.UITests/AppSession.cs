@@ -107,7 +107,8 @@ public sealed class AppSession : IDisposable
     /// </summary>
     /// <param name="scenario">Names the folder the screenshots go to.</param>
     /// <param name="settingsJson">Content of settings.json to start with; by default <see cref="FirstRunDone"/>, which skips the first-run dialogs.</param>
-    public static AppSession Launch(string scenario, string? settingsJson = null)
+    /// <param name="after">A session whose app has ended, see <see cref="EndTheApp"/>: this one gets the data folder the app has left.</param>
+    public static AppSession Launch(string scenario, string? settingsJson = null, AppSession? after = null)
     {
         string artifacts = Path.Combine(
             Environment.GetEnvironmentVariable("FTS_UI_ARTIFACTS") ?? Path.Combine(AppContext.BaseDirectory, "artifacts"),
@@ -118,7 +119,7 @@ public sealed class AppSession : IDisposable
         // crashed and is still being written to a dump, would answer this start instead.
         EndRunningCopies();
 
-        string data = NewDataFolder(settingsJson ?? FirstRunDone());
+        string data = after?.DataDir ?? NewDataFolder(settingsJson ?? FirstRunDone());
 
         var app = Application.Launch(StartInfo(data));
         var automation = new UIA3Automation();
@@ -485,6 +486,17 @@ public sealed class AppSession : IDisposable
         Retry.WhileFalse(condition, TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(250), ignoreException: true).Success;
 
     public bool HasExited => _app.HasExited;
+
+    /// <summary>
+    /// Has the app end by itself, as it does to start again as administrator or with an update. Its
+    /// data folder stays until the session is disposed.
+    /// </summary>
+    public void EndTheApp()
+    {
+        _foregroundGuard?.Dispose();
+        if (!RequestEnd() || !Retry.WhileFalse(() => _app.HasExited, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100)).Success)
+            throw new InvalidOperationException("The app did not end when it was asked to.");
+    }
 
     /// <summary>Whether Windows was asked to run the app power-efficiently.</summary>
     public bool SavesPower => PowerThrottling.IsOn(_app.ProcessId);
