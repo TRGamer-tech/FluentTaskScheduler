@@ -38,7 +38,9 @@ internal static class TaskRegistration
 
     /// <param name="creation">
     /// <see cref="TaskCreation.Create"/> for a task that must not take the place of another one,
-    /// <see cref="TaskCreation.CreateOrUpdate"/> only for saving a task under its own name.
+    /// <see cref="TaskCreation.CreateOrUpdate"/> only for saving a task under its own name. With
+    /// <see cref="TaskCreation.IgnoreRegistrationTriggers"/>, a task that starts whenever it is
+    /// registered does not: for a task that nobody has edited.
     /// </param>
     /// <returns>The task as Task Scheduler registered it.</returns>
     /// <exception cref="TaskExistsException">The folder already has a task of that name, and <paramref name="creation"/> does not allow replacing it.</exception>

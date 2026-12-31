@@ -23,8 +23,7 @@ public static class CompletionActionReferences
 
     /// <summary>
     /// Changes the completion actions of the task at <paramref name="path"/> to start the tasks
-    /// where they are after <paramref name="moves"/>. Only the task's description is written,
-    /// which is where they are kept; the task keeps its account.
+    /// where they are after <paramref name="moves"/>. Everything else about the task stays as it is.
     /// </summary>
     /// <returns>False, with nothing changed, for a task that cannot be saved without the password of its account.</returns>
     /// <exception cref="TaskNotFoundException">There is no task at <paramref name="path"/>.</exception>
@@ -36,7 +35,7 @@ public static class CompletionActionReferences
         if (followed == task.CompletionActions) return true;
         if (task.StoresPassword) return false;
 
-        store.Save(task with { CompletionActions = followed }, TaskPaths.ParentOf(path), path);
+        store.SetCompletionActions(path, followed);
         return true;
     }
 

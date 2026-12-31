@@ -50,6 +50,15 @@ public interface ITaskStore
     /// <exception cref="TaskLostRightsException">The task is saved under its new name, but Windows did not let it keep its access rights.</exception>
     string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null, TaskDraft? loaded = null);
 
+    /// <summary>
+    /// Changes what the task starts when it finishes, and nothing else about it. This is for when
+    /// the app does so on its own: unlike <see cref="Save"/>, it does not set off a trigger that
+    /// starts the task whenever it is changed.
+    /// </summary>
+    /// <exception cref="TaskNotFoundException">There is no task at <paramref name="path"/>.</exception>
+    /// <exception cref="TaskAccessDeniedException">Windows refused the change.</exception>
+    void SetCompletionActions(string path, CompletionActions actions);
+
     void SetEnabled(string path, bool enabled);
 
     /// <summary>Asks Task Scheduler to start the task.</summary>

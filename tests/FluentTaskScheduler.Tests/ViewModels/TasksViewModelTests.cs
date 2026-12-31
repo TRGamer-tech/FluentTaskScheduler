@@ -557,7 +557,7 @@ public sealed class TasksViewModelTests : IDisposable
 
         Assert.Equal([@"\Reports\Old\Backup", @"\cleanup"], _store.GetCompletionActions(@"\Chain").OnSuccess);
         Assert.Equal([@"\Reports\Old\Backup", @"\cleanup"], Row(@"\Chain").CompletionActions.OnSuccess);
-        Assert.Equal([@"Save \Chain"], _store.Calls.Where(call => call.StartsWith("Save")));
+        Assert.Equal([@"SetCompletionActions \Chain"], _store.Calls.Where(call => call.StartsWith("Set")));
         Assert.Empty(_prompts.Shown);
     }
 

@@ -162,7 +162,7 @@ public sealed class TaskStore : ITaskStore
         bool hasItsRights = true;
         if (string.Equals(original.Name, draft.Name, StringComparison.OrdinalIgnoreCase))
         {
-            ScheduledTask interim = Register($"{draft.Name} ({Guid.NewGuid().ToString("N")[..8]})", TaskCreation.Create);
+            ScheduledTask interim = Register($"{draft.Name} ({Guid.NewGuid().ToString("N")[..8]})", TaskCreation.Create | TaskCreation.IgnoreRegistrationTriggers);
             hasItsRights = TaskRegistration.RemoveOriginal(original, interim);
             original = interim;
         }
@@ -170,6 +170,18 @@ public sealed class TaskStore : ITaskStore
         ScheduledTask renamed = Register(draft.Name, TaskCreation.Create);
         hasItsRights &= TaskRegistration.RemoveOriginal(original, renamed);
         return hasItsRights ? renamed.Path : throw new TaskLostRightsException(renamed.Path);
+    }
+
+    public void SetCompletionActions(string path, CompletionActions actions)
+    {
+        using var service = Open();
+        var task = Find(service, path);
+        TaskDefinition definition = task.Definition;
+        var metadata = TaskMetadata.Split(definition.RegistrationInfo.Description);
+        definition.RegistrationInfo.Description = TaskMetadata.Combine(metadata.Description, metadata.Category, metadata.Tags, actions);
+
+        var (userId, logonType) = TaskRegistration.Keeping(definition.Principal, TaskAccounts.Of(definition));
+        TaskRegistration.Register(task.Folder, task.Name, definition, userId, password: null, logonType, TaskCreation.CreateOrUpdate | TaskCreation.IgnoreRegistrationTriggers);
     }
 
     public void SetEnabled(string path, bool enabled)

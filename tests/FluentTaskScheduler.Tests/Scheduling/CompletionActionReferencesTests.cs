@@ -32,7 +32,7 @@ public sealed class CompletionActionReferencesTests
             CompletionActions = report.CompletionActions with { OnSuccess = [@"\Jobs\Daily", @"\Jobs\Alert"], OnFailure = [@"\Jobs\Daily"] }
         };
         Assert.Equal(followed, _store.Load(@"\Jobs\Report"));
-        Assert.Equal([@"Save \Jobs\Report"], _store.Calls);
+        Assert.Equal([@"SetCompletionActions \Jobs\Report"], _store.Calls);
     }
 
     [Fact]

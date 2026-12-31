@@ -67,6 +67,37 @@ public class TaskFoldersTests
     }
 
     [SkippableFact]
+    public void ATaskThatStartsWheneverItIsRegistered_StartsNeitherWhenItMoves_NorWhenATaskItStartsDid()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, NeedsElevation);
+        using var sandbox = new SchedulerSandbox();
+        string moving = Register("Moving"), following = Register("Following");
+        for (int i = 0; i < 60 && (LastRun(moving) is null || LastRun(following) is null); i++) Thread.Sleep(500);
+        Assert.NotNull(LastRun(moving)); // it does start then
+        DateTime? started = LastRun(following);
+        Assert.NotNull(started);
+        Thread.Sleep(1500); // so that another start has another time
+
+        string moved = _folders.MoveTask(moving, sandbox.FolderPath + @"\Target").To;
+        _store.SetCompletionActions(following, new CompletionActions { Enabled = true, OnSuccess = [moved] });
+        Thread.Sleep(5000);
+
+        Assert.Null(LastRun(moved));
+        Assert.False(LastRun(following) > started, "The task whose completion actions followed the other one ran again.");
+        Assert.Equal([moved], _store.GetCompletionActions(following).OnSuccess);
+        Assert.Equal("Simple", _store.Load(following).Description);
+
+        string Register(string name)
+        {
+            var definition = SampleTasks.Simple(sandbox.Service);
+            definition.Triggers.Add(new RegistrationTrigger());
+            return sandbox.Folder.RegisterTaskDefinition(name, definition).Path;
+        }
+
+        DateTime? LastRun(string path) => _store.GetTask(path)?.LastRunTime;
+    }
+
+    [SkippableFact]
     public void MovingATask_OntoAnotherOfTheSameName_IsRefused_AndBothStay()
     {
         Skip.IfNot(SchedulerSandbox.IsElevated, NeedsElevation);

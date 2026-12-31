@@ -149,6 +149,12 @@ public sealed class FakeTaskStore : ITaskStore
         return originalPath is not null && originalPath != path && RefusesRights ? throw new TaskLostRightsException(path) : path;
     }
 
+    public void SetCompletionActions(string path, CompletionActions actions)
+    {
+        Change("SetCompletionActions", path);
+        _tasks[path] = _tasks[path] with { CompletionActions = actions };
+    }
+
     public void SetEnabled(string path, bool enabled)
     {
         Change($"SetEnabled", path, detail: enabled.ToString());

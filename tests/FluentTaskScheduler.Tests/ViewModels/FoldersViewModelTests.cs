@@ -207,7 +207,7 @@ public sealed class FoldersViewModelTests : IDisposable
 
         Assert.Equal([@"\Work\Nightly\Sync"], _store.GetCompletionActions(@"\Work\Backup").OnSuccess);
         Assert.Equal([@"\Work\Backup", @"\Reports\Weekly"], _store.GetCompletionActions(@"\Reports\Monthly").OnSuccess);
-        Assert.Equal([@"Save \Work\Backup", @"Save \Reports\Monthly"], _store.Calls.Where(call => call.StartsWith("Save")));
+        Assert.Equal([@"SetCompletionActions \Work\Backup", @"SetCompletionActions \Reports\Monthly"], _store.Calls.Where(call => call.StartsWith("Set")));
     }
 
     [Fact]

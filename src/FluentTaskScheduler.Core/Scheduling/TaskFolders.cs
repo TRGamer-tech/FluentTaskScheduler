@@ -253,7 +253,7 @@ public sealed class TaskFolders : ITaskFolders
         TaskAccount account = TaskAccounts.Of(definition);
         var (userId, logonType) = TaskRegistration.Keeping(definition.Principal, account);
         if (TaskRegistration.NeedsPassword(logonType, account)) throw new TaskNeedsPasswordException(task.Path);
-        return TaskRegistration.Register(target, task.Name, definition, userId, password: null, logonType, TaskCreation.Create);
+        return TaskRegistration.Register(target, task.Name, definition, userId, password: null, logonType, TaskCreation.Create | TaskCreation.IgnoreRegistrationTriggers);
     }
 
     /// <summary>Removes a task in favour of its copy (<see cref="TaskRegistration.RemoveOriginal"/>).</summary>
