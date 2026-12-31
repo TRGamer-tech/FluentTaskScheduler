@@ -324,6 +324,28 @@ public class TaskDraftRoundTripTests
         Assert.Contains(after, line => line.Contains("/TimeTrigger/StartBoundary = 2032-03-04T05:06:00"));
     }
 
+    [SkippableFact]
+    public void ATriggerThatBecomesAnotherType_KeepsWhatTheEditorDoesNotShow()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        var task = RegisterWithTrigger(sandbox, new WeeklyTrigger
+        {
+            Id = "Nightly",
+            StartBoundary = new DateTime(2030, 1, 2, 3, 4, 5),
+            ExecutionTimeLimit = TimeSpan.FromMinutes(30),
+            Repetition = new RepetitionPattern(TimeSpan.FromMinutes(15), TimeSpan.FromHours(2), stopAtDurationEnd: true)
+        });
+
+        Edit(sandbox, task, draft => draft with { Triggers = [draft.Triggers[0] with { Type = TriggerType.Daily }] });
+
+        using var definition = sandbox.Service.GetTask(task.Path).Definition;
+        var daily = Assert.IsType<DailyTrigger>(Assert.Single(definition.Triggers));
+        Assert.Equal("Nightly", daily.Id);
+        Assert.Equal(TimeSpan.FromMinutes(30), daily.ExecutionTimeLimit);
+        Assert.Equal(new RepetitionPattern(TimeSpan.FromMinutes(15), TimeSpan.FromHours(2), stopAtDurationEnd: true), daily.Repetition);
+    }
+
     /// <summary>The library cuts the repetition of a trigger it copies to whole minutes, and a trigger that moves is copied.</summary>
     [SkippableFact]
     public void ARepetitionWithSeconds_StaysAsItIs_WhenItsTriggerIsMoved()

@@ -30,4 +30,27 @@ public class TaskDraftWriterTests
         Assert.Equal(chosen, trigger.WeeksOfMonth);
         Assert.Equal(last, trigger.RunOnLastWeekOfMonth);
     }
+
+    [Theory]
+    [InlineData(15, true)]
+    [InlineData(0, false)]
+    public void ATriggerOfAnotherType_KeepsWhatTheEditorDoesNotShow(int repeatsEveryMinutes, bool stopsAtTheEnd)
+    {
+        var daily = new DailyTrigger
+        {
+            StartBoundary = Start,
+            Id = "Nightly",
+            ExecutionTimeLimit = TimeSpan.FromMinutes(30),
+            Repetition = new RepetitionPattern(TimeSpan.FromMinutes(15), TimeSpan.FromHours(2), stopAtDurationEnd: true)
+        };
+        TriggerDraft chosen = TaskDraftReader.Read(daily, 0) with { Type = TriggerType.Weekly, RepetitionInterval = TimeSpan.FromMinutes(repeatsEveryMinutes) };
+
+        Trigger weekly = TaskDraftWriter.Create(chosen, TaskAccount.CurrentUser);
+        TaskDraftWriter.KeepWhatEveryTypeHas(daily, weekly);
+
+        Assert.Equal("Nightly", weekly.Id);
+        Assert.Equal(TimeSpan.FromMinutes(30), weekly.ExecutionTimeLimit);
+        // Without a repetition there is no end of it either.
+        Assert.Equal(stopsAtTheEnd, weekly.Repetition.StopAtDurationEnd);
+    }
 }

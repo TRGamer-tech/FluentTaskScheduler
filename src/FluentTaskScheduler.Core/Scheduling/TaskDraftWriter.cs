@@ -107,7 +107,9 @@ internal static class TaskDraftWriter
             }
             else
             {
-                rebuilt.Add(Create(item, draft.Account));
+                var created = Create(item, draft.Account);
+                if (item.SourceIndex is int changed && changed < before.Count) KeepWhatEveryTypeHas(triggers[changed], created);
+                rebuilt.Add(created);
             }
         }
 
@@ -133,7 +135,7 @@ internal static class TaskDraftWriter
     private static bool SameKind(TriggerDraft a, TriggerDraft b) =>
         a.Type == b.Type && (a.Type != TriggerType.Monthly || a.MonthlyByWeekday == b.MonthlyByWeekday);
 
-    private static Trigger Create(TriggerDraft draft, TaskAccount account)
+    internal static Trigger Create(TriggerDraft draft, TaskAccount account)
     {
         Trigger trigger = draft.Type switch
         {
@@ -152,6 +154,14 @@ internal static class TaskDraftWriter
         };
         Configure(trigger, draft, null);
         return trigger;
+    }
+
+    /// <summary>For a trigger that became one of another type: takes over what triggers of every type have and the editor does not show.</summary>
+    internal static void KeepWhatEveryTypeHas(Trigger from, Trigger to)
+    {
+        to.Id = from.Id;
+        to.ExecutionTimeLimit = from.ExecutionTimeLimit;
+        to.Repetition.StopAtDurationEnd = from.Repetition.StopAtDurationEnd && to.Repetition.Interval > TimeSpan.Zero;
     }
 
     /// <summary>Writes the properties of <paramref name="draft"/> that differ from <paramref name="before"/> (all of them for a new trigger).</summary>
