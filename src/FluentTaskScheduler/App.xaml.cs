@@ -101,6 +101,11 @@ public partial class App : Application, IAppLifetime, IDisposable
         _services.GetRequiredService<Tray>().Start();
         _services.GetRequiredService<ReminderService>().Start();
         _ = FinishSnoozesAsync(snooze);
+
+        // In the background, as nothing waits for it. No script can have been run in this instance yet.
+        var paths = _services.GetRequiredService<AppPaths>();
+        DateTime startedAt = DateTime.UtcNow;
+        _ = Task.Run(() => DataFolderCleanup.Run(paths, startedAt));
     }
 
     // Re-enables what a snooze that ran out while the app was closed still holds disabled.
