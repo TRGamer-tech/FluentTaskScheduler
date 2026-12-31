@@ -419,12 +419,14 @@ public sealed partial class TaskEditorViewModel : ObservableObject
             else problems.Add(new DraftProblem(problem!, (i + 1).ToString()));
         }
 
-        if (!DurationInput.TryRead(IdleDuration, _shownIdleDuration, _source.IdleDuration, out TimeSpan idle))
+        // The box of an option that is off does not show. What it holds is not read then, and the
+        // stored value stays: a problem with it would be one the user cannot see.
+        TimeSpan idle = _source.IdleDuration, restartInterval = _source.RestartInterval, timeLimit = TimeSpan.Zero;
+        if (RunOnlyIfIdle && !DurationInput.TryRead(IdleDuration, _shownIdleDuration, _source.IdleDuration, out idle))
             problems.Add(new DraftProblem("Dialog.Error.InvalidIdleDuration", IdleDuration));
-        if (!DurationInput.TryRead(RestartInterval, _shownRestartInterval, _source.RestartInterval, out TimeSpan restartInterval))
+        if (RestartOnFailure && !DurationInput.TryRead(RestartInterval, _shownRestartInterval, _source.RestartInterval, out restartInterval))
             problems.Add(new DraftProblem("Dialog.Error.InvalidRestartInterval", RestartInterval));
-        if (!DurationInput.TryRead(TimeLimit, _shownTimeLimit, _source.ExecutionTimeLimit, out TimeSpan timeLimit)
-            || (LimitRunTime && timeLimit <= TimeSpan.Zero))
+        if (LimitRunTime && (!DurationInput.TryRead(TimeLimit, _shownTimeLimit, _source.ExecutionTimeLimit, out timeLimit) || timeLimit <= TimeSpan.Zero))
             problems.Add(new DraftProblem("Dialog.Error.InvalidStopAfter", TimeLimit));
         if (NeedsPassword && Password.Length == 0) problems.Add(new DraftProblem("Editor.Error.PasswordNeeded"));
         if (problems.Count > 0) return false;
@@ -462,7 +464,7 @@ public sealed partial class TaskEditorViewModel : ObservableObject
             AllowHardTerminate = AllowHardTerminate,
             RestartCount = RestartOnFailure ? (int)Math.Clamp(double.IsNaN(RestartCount) ? 1 : RestartCount, 1, 999) : 0,
             RestartInterval = restartInterval,
-            ExecutionTimeLimit = LimitRunTime ? timeLimit : TimeSpan.Zero,
+            ExecutionTimeLimit = timeLimit,
             Account = ChosenAccount()
         };
 

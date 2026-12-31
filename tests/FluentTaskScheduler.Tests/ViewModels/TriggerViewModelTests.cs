@@ -263,6 +263,19 @@ public class TriggerViewModelTests
         Assert.Equal(expectedProblem, problem);
     }
 
+    /// <summary>The box for the delay shows for a trigger with a time of day only.</summary>
+    [Fact]
+    public void WhatIsLeftInTheBoxForTheDelay_IsNotRead_OnceTheTriggerHasNoTimeOfDay()
+    {
+        var stored = new TriggerDraft { Type = TriggerType.Daily, SourceIndex = 0, Start = Start, RandomDelay = TimeSpan.FromSeconds(90) };
+        var trigger = new TriggerViewModel(stored, Now) { RandomDelay = "soon" };
+
+        trigger.TypeIndex = TriggerViewModel.Types.ToList().IndexOf(TriggerType.AtLogon);
+
+        Assert.True(trigger.TryBuild(out TriggerDraft built, out string? problem), problem);
+        Assert.Equal(stored.RandomDelay, built.RandomDelay);
+    }
+
     [Fact]
     public void AnEventTrigger_IsBuiltFromLogSourceAndId()
     {

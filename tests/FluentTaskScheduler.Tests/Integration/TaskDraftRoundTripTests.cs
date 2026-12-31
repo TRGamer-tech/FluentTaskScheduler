@@ -107,8 +107,8 @@ public class TaskDraftRoundTripTests
     [SkippableFact]
     public void AnIdleDurationWhileTheIdleConditionIsOff_IsLeftAlone()
     {
-        // The editor hides the duration while the condition is off, and what was typed there
-        // before, such as a value Task Scheduler refuses, goes along unseen.
+        // The duration belongs to the condition. While that is off nothing checks it, and a value
+        // Task Scheduler refuses must not keep the task from being saved.
         Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
         using var sandbox = new SchedulerSandbox();
 

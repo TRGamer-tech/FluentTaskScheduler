@@ -197,7 +197,9 @@ public sealed partial class TriggerViewModel : ObservableObject
             problem = "Editor.Error.RepetitionText";
             return false;
         }
-        if (!DurationInput.TryRead(RandomDelay, _sourceRandomDelay, _source.RandomDelay, out TimeSpan delay))
+        // The box for the delay shows for a trigger with a time of day only. What it holds otherwise is not read.
+        TimeSpan delay = _source.RandomDelay;
+        if (HasSchedule && !DurationInput.TryRead(RandomDelay, _sourceRandomDelay, _source.RandomDelay, out delay))
         {
             problem = "Editor.Error.RandomDelayText";
             return false;

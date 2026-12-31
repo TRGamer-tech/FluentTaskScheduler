@@ -578,6 +578,23 @@ public sealed class TaskEditorViewModelTests : IDisposable
         Assert.Equal([expected], problems.Select(problem => problem.Key));
     }
 
+    /// <summary>The box of an option shows only while the option is on.</summary>
+    [Theory]
+    [InlineData("a bit")]
+    [InlineData("20m")]
+    [InlineData("")]
+    public void WhatIsLeftInTheBoxOfAnOptionThatIsOff_IsNotRead(string left)
+    {
+        TaskDraft loaded = Elaborate();
+        var editor = Edit(loaded);
+        editor.IdleDuration = editor.RestartInterval = editor.TimeLimit = left;
+
+        editor.RunOnlyIfIdle = editor.RestartOnFailure = editor.LimitRunTime = false;
+
+        Assert.True(editor.TryBuild(out TaskDraft built, out var problems), string.Join("; ", problems.Select(problem => problem.Key)));
+        Assert.Equal(loaded with { RunOnlyIfIdle = false, RestartCount = 0, ExecutionTimeLimit = TimeSpan.Zero }, built);
+    }
+
     [Fact]
     public void AnEmptyRunTimeLimit_IsListedAlongWithTheOtherProblems()
     {
