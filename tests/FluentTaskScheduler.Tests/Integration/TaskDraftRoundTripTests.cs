@@ -267,6 +267,22 @@ public class TaskDraftRoundTripTests
         Assert.Equal(end, saved.End);
     }
 
+    /// <summary>Windows documents the last day of the month twice: as one of the days, and as a setting next to them.</summary>
+    [SkippableFact]
+    public void TheDaysOfAMonthlyTrigger_CanBeChanged_WhileItAlsoRunsOnTheLastDay()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        var task = RegisterWithTrigger(sandbox, new MonthlyTrigger { DaysOfMonth = [1, 15], RunOnLastDayOfMonth = true, StartBoundary = new DateTime(2030, 2, 1, 8, 0, 0) });
+        TriggerDraft stored = ReadTrigger(sandbox, task);
+        Assert.Equal((1u | 1u << 14, true), (stored.DaysOfMonth, stored.LastDayOfMonth));
+
+        Edit(sandbox, task, draft => draft with { Triggers = [draft.Triggers[0] with { DaysOfMonth = 1u << 4 }] });
+
+        TriggerDraft saved = ReadTrigger(sandbox, task);
+        Assert.Equal((1u << 4, true), (saved.DaysOfMonth, saved.LastDayOfMonth));
+    }
+
     /// <summary>Both ways a change is written: onto the trigger itself, and onto a copy when the list has changed as well.</summary>
     [SkippableTheory]
     [InlineData(false)]
@@ -416,6 +432,7 @@ public class TaskDraftRoundTripTests
         yield return Case(new TriggerDraft { Type = TriggerType.Weekly, Start = start, WeeksInterval = 2, DaysOfWeek = DaysOfTheWeek.Tuesday | DaysOfTheWeek.Sunday });
         yield return Case(new TriggerDraft { Type = TriggerType.Monthly, Start = start, Months = MonthsOfTheYear.March | MonthsOfTheYear.December, DaysOfMonth = 1u | 1u << 14 | 1u << 30 });
         yield return Case(new TriggerDraft { Type = TriggerType.Monthly, Start = start, DaysOfMonth = 0, LastDayOfMonth = true });
+        yield return Case(new TriggerDraft { Type = TriggerType.Monthly, Start = start, DaysOfMonth = 1u | 1u << 14, LastDayOfMonth = true });
         yield return Case(new TriggerDraft { Type = TriggerType.Monthly, Start = start, MonthlyByWeekday = true, DaysOfWeek = DaysOfTheWeek.Friday, Weeks = WhichWeek.SecondWeek });
         yield return Case(new TriggerDraft { Type = TriggerType.Monthly, Start = start, MonthlyByWeekday = true, DaysOfWeek = DaysOfTheWeek.Monday, Weeks = WhichWeek.LastWeek });
         yield return Case(new TriggerDraft { Type = TriggerType.AtLogon });
