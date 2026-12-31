@@ -48,8 +48,11 @@ public sealed class TaskDetailsFactory(ITaskStore store, ITaskHistory history, I
 /// </summary>
 public sealed partial class TaskDetailsViewModel : ObservableObject, IDisposable
 {
-    /// <summary>The newest events of the chosen period; more would only slow the list down.</summary>
+    /// <summary>The list shows the newest events of the chosen period; more would only slow it down.</summary>
     internal const int MaxEvents = 500;
+
+    /// <summary>The runs are counted over all events of the period, up to as many as the dashboard reads.</summary>
+    internal const int MaxEventsCounted = 50_000;
 
     private static readonly TimeSpan Surroundings = TimeSpan.FromMinutes(5);
 
@@ -200,7 +203,7 @@ public sealed partial class TaskDetailsViewModel : ObservableObject, IDisposable
         {
             (DateTimeOffset? from, DateTimeOffset? to) = Bounds((HistoryPeriod)PeriodIndex);
             var (state, events) = await Task.Run(() =>
-                (_history.GetLogState(), _history.GetEvents(Row.Path, MaxEvents, from, to, loading.Token)), loading.Token);
+                (_history.GetLogState(), _history.GetEvents(Row.Path, MaxEventsCounted, from, to, loading.Token)), loading.Token);
             if (loading.IsCancellationRequested) return;
 
             IsLogOff = state == LogState.Disabled;
@@ -251,7 +254,7 @@ public sealed partial class TaskDetailsViewModel : ObservableObject, IDisposable
     {
         Selected = null;
         Entries.Clear();
-        foreach (HistoryEntry entry in _all.Where(Passes)) Entries.Add(entry);
+        foreach (HistoryEntry entry in _all.Where(Passes).Take(MaxEvents)) Entries.Add(entry);
         OnPropertyChanged(nameof(ShowsNoHistory));
     }
 

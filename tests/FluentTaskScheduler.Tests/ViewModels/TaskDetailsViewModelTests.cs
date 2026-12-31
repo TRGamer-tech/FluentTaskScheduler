@@ -98,6 +98,33 @@ public sealed class TaskDetailsViewModelTests : IDisposable
         Assert.False(_details.ShowsNoHistory);
     }
 
+    /// <summary>An hourly task has some 1,000 events a week. The list ends after the newest 500; the figures must not.</summary>
+    [Fact]
+    public async Task TheRunsOfTheWholePeriod_AreCounted_AlsoThoseTheListHasNoRoomFor()
+    {
+        const int runs = 150, failed = 12;
+        long record = 1;
+        for (int hoursAgo = runs; hoursAgo >= 1; hoursAgo--)
+        {
+            // The oldest ones failed. Registering and deleting the task is not part of a run.
+            List<TaskEvent> run = (hoursAgo > runs - failed ? Failed : Succeeded).Where(e => e.EventId is not (106 or 140 or 141)).ToList();
+            TimeSpan shift = _time.GetUtcNow().AddHours(-hoursAgo) - run[0].Time;
+            Guid instance = Guid.NewGuid();
+            foreach (TaskEvent e in run)
+                _history.Events.Add(e with { Time = e.Time + shift, RecordId = record++, InstanceId = e.InstanceId is null ? null : instance });
+        }
+        _details.PeriodIndex = (int)HistoryPeriod.LastSevenDays;
+
+        await _details.LoadHistoryAsync();
+
+        Assert.Equal((runs, runs - failed, failed), (_details.TotalRuns, _details.SucceededRuns, _details.FailedRuns));
+        Assert.Equal(TaskDetailsViewModel.MaxEvents, _details.Entries.Count);
+
+        // The figure for the failed runs is also the way to them.
+        _details.ShowCommand.Execute(HistoryFilter.Failed);
+        Assert.NotEmpty(_details.Entries);
+    }
+
     [Fact]
     public void AnEventOfTheHistory_IsAnnouncedByWhatItsRowShows()
     {
