@@ -263,6 +263,42 @@ public sealed class TaskTests : IDisposable
         app.Snapshot("shortcuts");
     }
 
+    /// <summary>
+    /// A key that is held down repeats, and running a task from the list starts it next to an
+    /// instance that is running already. Ctrl+R held a moment too long is still one wish to run it.
+    /// </summary>
+    [Fact]
+    public void CtrlRHeldDown_StartsTheSelectedTaskOnce()
+    {
+        _windows.Create("Runs for a while", NotificationAreaIcon.RunningTaskXml.Replace("<Settings>", "<Settings><MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>"));
+        using var app = AppSession.Launch("run-key-held");
+        AutomationElement row = app.SearchTask("Runs for a while");
+        row.Select();
+        row.Focus();
+        app.Window.WaitForTheForeground();
+
+        Keyboard.Press(VirtualKeyShort.CONTROL);
+        try
+        {
+            // What Windows reports of a key held down: that it went down, again and again, and at the end that it came up.
+            for (int repeat = 0; repeat < 6; repeat++)
+            {
+                Keyboard.Press(VirtualKeyShort.KEY_R);
+                Thread.Sleep(200);
+            }
+        }
+        finally
+        {
+            Keyboard.Release(VirtualKeyShort.KEY_R);
+            Keyboard.Release(VirtualKeyShort.CONTROL);
+        }
+
+        Assert.True(AppSession.Eventually(() => _windows.CountInstances("Runs for a while") > 0), "Ctrl+R did not start the task.");
+        Thread.Sleep(2000); // for the starts that must not come
+        app.Snapshot("started");
+        Assert.Equal(1, _windows.CountInstances("Runs for a while"));
+    }
+
     [Fact]
     public void ATasksDetails_ShowWhatItRuns_AndAfterARunWhatBecameOfIt()
     {

@@ -111,6 +111,19 @@ public class ShellTests
         app.Snapshot("medium");
         int medium = WidthOfAnEntry();
 
+        // Opened by hand at this width, the pane lies over the page. It goes again once a folder in
+        // it is chosen, as it does for its own entries. A click next to it would close it as well, so
+        // the folder has to be the one that is shown then. The build machines lose a click now and then.
+        app.Require("TogglePaneButton").Press();
+        Assert.True(AppSession.Eventually(() => WidthOfAnEntry() > 200), "The pane did not open.");
+        Thread.Sleep(600); // it slides open
+        bool closedForAFolder = AppSession.Eventually(() =>
+        {
+            app.Find(e => e.Is(ControlType.TreeItem) && e.NameOrEmpty() == "Task Scheduler Library")!.Click();
+            return AppSession.Eventually(() => app.SavedSetting("LastFolderPath") == "" && WidthOfAnEntry() < 80, seconds: 3);
+        }, seconds: 10);
+        app.Snapshot("folder-chosen");
+
         ResizeTo(560);
         app.Snapshot("narrow");
         var narrowItem = app.Find("NavDashboard", 1500);
@@ -119,6 +132,7 @@ public class ShellTests
         app.Log($"Display scale {scale:P0}; NavDashboard width in effective pixels: wide {wide}, medium {medium}; hidden when narrow: {hiddenWhenNarrow}");
         Assert.True(wide > 200, $"At 1100 effective pixels the pane should show labels, but its entries are {wide} wide.");
         Assert.True(medium is > 0 and < 80, $"At 800 effective pixels the pane should show icons only, but its entries are {medium} wide.");
+        Assert.True(closedForAFolder, "The pane should close once a folder in it is chosen, but it still lies over the list.");
         Assert.True(hiddenWhenNarrow, "At 560 effective pixels the pane should be closed.");
 
         ResizeTo(1100);

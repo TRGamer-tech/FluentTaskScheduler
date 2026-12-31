@@ -8,20 +8,28 @@ namespace FluentTaskScheduler.UITests;
 /// <summary>The app's life in the notification area of the taskbar.</summary>
 public class TrayTests
 {
+    /// <summary>
+    /// Windows ships with its task history switched off, and without it nothing reports what other
+    /// programs do to tasks. The window can have been away for days when it comes back.
+    /// </summary>
     [Fact]
-    public void ClosingTheWindow_OnlyHidesIt_AndStartingTheAppAgainBringsItBack()
+    public void ClosingTheWindow_OnlyHidesIt_AndStartingTheAppAgainBringsItBack_WithTheTasksThereAreNow()
     {
+        using var tasks = new WindowsTasks();
         using var app = AppSession.Launch("tray-close");
+        Assert.True(AppSession.Eventually(() => AppSession.Walk(app.Require("TaskList")).Any(element => element.Is(ControlType.ListItem)), seconds: 30), "The list stayed empty.");
 
         app.Window.Close();
 
         Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
         Assert.False(app.HasExited, "The app ended although it has its icon in the notification area.");
         Assert.True(AppSession.Eventually(() => app.SavedSetting("HasSeenTrayHint") == "True"), "The user was not told where the window went.");
+        tasks.CreateDaily("Made meanwhile");
 
         app.StartAgain();
 
         Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "Starting the app again did not bring the window back.");
+        app.SearchTask("Made meanwhile");
     }
 
     /// <summary>
