@@ -52,7 +52,9 @@ public sealed class CommandLine(ITaskStore store, ITaskRunner runner, ITaskHisto
 
         bool complete = command switch
         {
-            "--run" or "--enable" or "--disable" => task is not null,
+            // What follows the path is most likely the rest of one that was not put in quotes. The
+            // task that the first part names is not the one that is meant.
+            "--run" or "--enable" or "--disable" => arguments.Count == 2,
             "--export-history" => task is not null && historyFile is not null,
             _ => true
         };

@@ -285,7 +285,8 @@ a window, so scripts can use it. In an installation for you alone that is
 and the portable ZIP start, only launches the app: it mixes log lines of its own into the answer, and
 its exit code is 0 even when the command failed.
 
-A task is named by its path, as `--list` shows it. The commands work whether or not the app is open.
+A task is named by its path, as `--list` shows it, in quotes if there is a space in it. The commands
+work whether or not the app is open.
 
 ```powershell
 $fts = "$env:LOCALAPPDATA\FluentTaskScheduler\current\FluentTaskScheduler.exe"
