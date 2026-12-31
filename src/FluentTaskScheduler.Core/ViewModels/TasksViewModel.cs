@@ -39,8 +39,9 @@ public enum TaskStatusFilter
 /// While Task Scheduler's history log is on, the list keeps itself up to date: a run that starts
 /// or ends shows on its row, and tasks that anything on the computer creates, changes or deletes
 /// appear, change and disappear. While the log is off, the list is as current as its last reload,
-/// except for tasks started or stopped from here, which are asked about until they have settled,
-/// and tasks a snooze disabled or enabled, which are read again once the snooze is done with them.
+/// except for what the app does itself: a task enabled or disabled from here is read again, one
+/// started or stopped from here is asked about until it has settled and then read again, and the
+/// tasks a snooze disabled or enabled are read again once the snooze is done with them.
 /// </remarks>
 public sealed partial class TasksViewModel : ObservableObject, IDisposable
 {
@@ -290,6 +291,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             await ReportAsync([Describe(row, ex)]);
         }
         Refilter();
+        ReadAgain(row.Path);
     }
 
     [RelayCommand]
@@ -330,6 +332,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
                 failures.Add(Describe(task, ex));
             }
         }
+        // A reload that was under way may put them back.
+        foreach (TaskRow task in targets) ReadAgain(task.Path);
         await ReportAsync(failures);
     }
 
@@ -499,10 +503,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
 
     // The stream reports on a thread of its own, and what the list holds belongs to the UI
     // thread. What was posted there before the window closed can still arrive after it.
-    private void OnRunReported(object? sender, TaskRun run) => _ui.Post(() =>
-    {
-        if (!_disposed) _ = _reads.Enqueue(() => RefreshRowAsync(run.TaskPath));
-    });
+    private void OnRunReported(object? sender, TaskRun run) => _ui.Post(() => ReadAgain(run.TaskPath));
 
     private void OnTaskChanged(object? sender, TaskChange change) => _ui.Post(PlanReload);
 
@@ -561,7 +562,16 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Reads one task again, because a run of it started or ended: its state and its run times have changed.</summary>
+    /// <summary>
+    /// Reads one task again, because a run of it started or ended, or because it was changed from
+    /// here: its state and its run times are others now. That happens after the reads asked for
+    /// before, which may have found the task as it was.
+    /// </summary>
+    private void ReadAgain(string path)
+    {
+        if (!_disposed) _ = _reads.Enqueue(() => RefreshRowAsync(path));
+    }
+
     private async Task RefreshRowAsync(string path)
     {
         if (!_all.ContainsKey(path)) return;
@@ -578,6 +588,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             {
                 row.UpdateFrom(fresh);
                 Refilter();
+                // A task disabled in the middle of a run is running until that is over, which somebody has to notice.
+                if (row.State == TaskRowState.Running && !_stream.IsListening) Watch(path);
             }
         }
         catch (TaskAccessDeniedException)
@@ -588,18 +600,20 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         {
             // Whatever went wrong, with Task Scheduler or with showing its answer: the row keeps
             // what it has until the next report or reload, and the reads after this one go on.
-            Serilog.Log.Warning(ex, "Task {Path} could not be brought up to date after a run of it was reported", path);
+            Serilog.Log.Warning(ex, "Task {Path} could not be read again to bring its row up to date", path);
         }
     }
 
     private async Task SetSelectedEnabledAsync(bool enabled)
     {
+        var changed = new List<string>();
         var failures = new List<string>();
         foreach (TaskRow task in _selection.Where(task => task.IsEnabled != enabled).ToList())
         {
             try
             {
                 await Task.Run(() => _store.SetEnabled(task.Path, enabled));
+                changed.Add(task.Path);
                 task.IsEnabled = enabled;
                 task.State = enabled ? TaskRowState.Ready : TaskRowState.Disabled;
             }
@@ -609,6 +623,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             }
         }
         Refilter();
+        foreach (string path in changed) ReadAgain(path);
         await ReportAsync(failures);
     }
 
@@ -734,17 +749,14 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
 
         foreach (string path in paths)
         {
-            if (!_all.TryGetValue(path, out TaskRow? row) || !states.TryGetValue(path, out TaskRowState state))
+            if (_all.TryGetValue(path, out TaskRow? row) && states.TryGetValue(path, out TaskRowState state))
             {
-                _watched.Remove(path);
-                continue;
+                row.State = state;
+                if (state == TaskRowState.Running) continue;
+                row.IsRunning = false;
             }
-
-            row.State = state;
-            if (state == TaskRowState.Running) continue;
-
-            row.IsRunning = false;
             _watched.Remove(path);
+            ReadAgain(path); // for when it ran and runs next; it may also be gone, as a task that deletes itself is
         }
 
         DateTimeOffset now = _time.GetUtcNow();

@@ -307,6 +307,37 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal(TaskRowState.Ready, backup.State);
     }
 
+    [Fact]
+    public async Task OnceATaskStartedHereIsDone_ItsRowShowsWhenItRan_AndWhenItRunsNext()
+    {
+        await _tasks.ReloadAsync();
+        TaskRow backup = Row(@"\Backup");
+        await _tasks.RunCommand.ExecuteAsync(backup);
+        DateTime started = _time.GetLocalNow().DateTime;
+        _store.SetRunTimes(@"\Backup", started, Tomorrow).Finish(@"\Backup");
+
+        await _tasks.CheckWatchedAsync();
+        await _tasks.PendingReads;
+
+        Assert.Equal(started, backup.LastRunTime);
+        Assert.Equal(Tomorrow, backup.NextRunTime);
+        Assert.Equal(1, _store.Listings);
+    }
+
+    [Fact]
+    public async Task ATaskStartedHereThatIsGoneOnceItIsDone_LeavesTheList()
+    {
+        // A task can be set to delete itself once it will not run again.
+        await _tasks.ReloadAsync();
+        await _tasks.RunCommand.ExecuteAsync(Row(@"\cleanup"));
+        _store.Delete(@"\cleanup");
+
+        await _tasks.CheckWatchedAsync();
+        await _tasks.PendingReads;
+
+        Assert.DoesNotContain(@"\cleanup", Shown);
+    }
+
     /// <summary>
     /// While Windows records no history, nothing but the watch notices that a run is over. The ticks
     /// of its timer wait here for a UI thread that is busy, where they can be counted.
@@ -460,6 +491,88 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal(TaskRowState.Disabled, backup.State);
     }
 
+    private static readonly DateTime Tomorrow = new(2031, 5, 7, 3, 0, 0);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATaskEnabledOrDisabledHere_ShowsTheNextRunItHasNow_WithoutEveryTaskBeingRead(bool enabled)
+    {
+        _store.Add(@"\Nightly", enabled: !enabled).SetRunTimes(@"\Nightly", null, Tomorrow);
+        await _tasks.ReloadAsync();
+        TaskRow nightly = Row(@"\Nightly");
+        Assert.Equal(enabled ? null : Tomorrow, nightly.NextRunTime);
+
+        await _tasks.SetEnabledAsync(nightly, enabled);
+        await _tasks.PendingReads;
+
+        Assert.Equal(enabled ? Tomorrow : null, nightly.NextRunTime);
+        Assert.Equal(1, _store.Listings);
+    }
+
+    /// <summary>To Task Scheduler, a task that is disabled in the middle of a run is running until that is over.</summary>
+    [Fact]
+    public async Task ATaskDisabledWhileItRuns_IsShownAsRunning_UntilTheRunIsOver_AlsoIfNothingReportsThat()
+    {
+        _stream.IsListening = false;
+        _store.Run(@"\Backup");
+        await _tasks.ReloadAsync();
+        TaskRow backup = Row(@"\Backup");
+
+        await _tasks.SetEnabledAsync(backup, false);
+        await _tasks.PendingReads;
+        Assert.False(backup.IsEnabled);
+        Assert.Equal(TaskRowState.Running, backup.State);
+
+        _store.Finish(@"\Backup");
+        _time.Advance(TimeSpan.FromSeconds(2));
+        await _tasks.CheckWatchedAsync();
+        await _tasks.PendingReads;
+        Assert.Equal(TaskRowState.Disabled, backup.State);
+    }
+
+    /// <summary>Reloads the list and does something else after the tasks have been read, before the list has them.</summary>
+    private async Task WhileTheTasksAreBeingReadAsync(Func<Task> doSomething)
+    {
+        using var read = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _store.Listed = () =>
+        {
+            _store.Listed = null;
+            read.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        };
+        Task reload = _tasks.ReloadAsync();
+        Assert.True(read.Wait(TimeSpan.FromSeconds(30)), "The tasks were never read.");
+
+        await doSomething();
+        release.Set();
+        await reload;
+        await _tasks.PendingReads;
+    }
+
+    [Fact]
+    public async Task ATaskDisabledWhileTheTasksAreBeingRead_StaysDisabledInTheList()
+    {
+        await _tasks.ReloadAsync();
+
+        await WhileTheTasksAreBeingReadAsync(() => _tasks.SetEnabledAsync(Row(@"\Backup"), false));
+
+        Assert.False(_store.IsEnabled(@"\Backup"));
+        Assert.False(Row(@"\Backup").IsEnabled);
+    }
+
+    [Fact]
+    public async Task ATaskDeletedWhileTheTasksAreBeingRead_DoesNotComeBack()
+    {
+        await _tasks.ReloadAsync();
+
+        await WhileTheTasksAreBeingReadAsync(() => _tasks.DeleteCommand.ExecuteAsync(Row(@"\Backup")));
+
+        Assert.DoesNotContain(@"\Backup", Shown);
+        Assert.Null(_tasks.Find(@"\Backup"));
+    }
+
     [Fact]
     public async Task WhenWindowsRefusesToDisableATask_TheRowGoesBack_AndTheUserIsTold()
     {
@@ -472,6 +585,20 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.True(backup.IsEnabled);
         Assert.True(_store.IsEnabled(@"\Backup"));
         Assert.Single(_prompts.Shown);
+    }
+
+    [Fact]
+    public async Task ATaskThatIsGoneWhenItIsToBeDisabled_LeavesTheList_AndTheUserIsTold()
+    {
+        await _tasks.ReloadAsync();
+        TaskRow backup = Row(@"\Backup");
+        _store.Delete(@"\Backup");
+
+        await _tasks.SetEnabledAsync(backup, false);
+        await _tasks.PendingReads;
+
+        Assert.DoesNotContain(@"\Backup", Shown);
+        Assert.Equal(["Error: Tasks.Error.Gone"], _prompts.Shown);
     }
 
     [Fact]
@@ -532,6 +659,21 @@ public sealed class TasksViewModelTests : IDisposable
 
         await _tasks.EnableSelectedCommand.ExecuteAsync(null);
         Assert.All(new[] { @"\Backup", @"\Reports\Monthly", @"\cleanup" }, path => Assert.True(Row(path).IsEnabled));
+    }
+
+    [Fact]
+    public async Task SeveralTasksDisabledTogether_ShowNoNextRunAnyMore_WithoutEveryTaskBeingRead()
+    {
+        _store.SetRunTimes(@"\Backup", null, Tomorrow).SetRunTimes(@"\cleanup", null, Tomorrow);
+        await _tasks.ReloadAsync();
+        _tasks.Select([Row(@"\Backup"), Row(@"\cleanup")]);
+
+        await _tasks.DisableSelectedCommand.ExecuteAsync(null);
+        await _tasks.PendingReads;
+
+        Assert.Null(Row(@"\Backup").NextRunTime);
+        Assert.Null(Row(@"\cleanup").NextRunTime);
+        Assert.Equal(1, _store.Listings);
     }
 
     [Fact]

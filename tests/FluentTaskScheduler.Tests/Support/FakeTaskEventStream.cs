@@ -9,6 +9,9 @@ public sealed class FakeTaskEventStream : ITaskEventStream
     public event EventHandler<TaskRun>? RunCompleted;
     public event EventHandler<TaskChange>? TaskChanged;
 
+    /// <summary>False to stand for a computer whose history log is off. The test then raises no events either.</summary>
+    public bool IsListening { get; set; } = true;
+
     /// <summary>How many handlers are subscribed to the three events together.</summary>
     public int Subscribers =>
         (RunStarted?.GetInvocationList().Length ?? 0) + (RunCompleted?.GetInvocationList().Length ?? 0) + (TaskChanged?.GetInvocationList().Length ?? 0);

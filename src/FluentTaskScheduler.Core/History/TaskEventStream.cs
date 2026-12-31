@@ -55,6 +55,8 @@ public sealed class TaskEventStream : ITaskEventStream, IDisposable
     public event EventHandler<TaskRun>? RunCompleted;
     public event EventHandler<TaskChange>? TaskChanged;
 
+    public bool IsListening => Volatile.Read(ref _subscription) is not null;
+
     /// <summary>Begins listening. Calling it again changes nothing.</summary>
     public void Start()
     {

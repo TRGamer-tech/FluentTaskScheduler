@@ -227,6 +227,23 @@ public sealed class TaskEventStreamTests : IDisposable
     }
 
     [Fact]
+    public async Task TheStreamKnowsWhetherAnythingWouldBeReported()
+    {
+        Assert.False(_stream.IsListening);
+        _log.State = LogState.Disabled;
+        await StartAsync();
+        Assert.False(_stream.IsListening);
+
+        _log.State = LogState.Enabled;
+        await AdvanceAsync(TaskEventStream.CheckWhileOff);
+        Assert.True(_stream.IsListening);
+
+        _log.BreakSubscriptions(new InvalidOperationException("the log was cleared"));
+        await _stream.WhenIdleAsync();
+        Assert.False(_stream.IsListening);
+    }
+
+    [Fact]
     public async Task ALogThatCannotBeSubscribedTo_IsTriedAgainUntilItCan()
     {
         _log.Unreadable = true;

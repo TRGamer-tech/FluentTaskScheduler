@@ -25,6 +25,9 @@ public sealed record TaskChange(string TaskPath, TaskChangeKind Kind, DateTimeOf
 /// </remarks>
 public interface ITaskEventStream
 {
+    /// <summary>Whether what happens is being reported: the log is on, and can be read.</summary>
+    bool IsListening { get; }
+
     /// <summary>A run launched its first action. Not raised for a task that could not be started.</summary>
     event EventHandler<TaskRun>? RunStarted;
 
