@@ -129,7 +129,7 @@ public static class Program
         InstalledFiles.InheritAccess(appFolder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), LogForTheUpdater);
     }
 
-    // The app's own log is only there once the app runs. Velopack keeps one of every update.
+    // The app's own log is only there once the app runs. Velopack keeps one of every update and uninstall.
     private static void LogForTheUpdater(Exception exception, string message)
     {
         if (VelopackLocator.IsCurrentSet) VelopackLocator.Current.Log.LogError(exception, message);
@@ -149,6 +149,7 @@ public static class Program
         var startup = new RunKeyStartup();
         new StartWithWindowsNote(startup, new AppPaths()).TakeEntryAway();
         ForgetWhatWindowsKnowsOfTheApp(startup);
+        UpdaterFolder.Delete(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LogForTheUpdater);
     }
 
     /// <summary>What the app left in Windows outside its own folders: its start at sign-in and what showing notifications registered.</summary>
