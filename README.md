@@ -217,7 +217,8 @@ ended and, where that helps, its last lines.
 - One search box covers templates and scripts.
 - The **script editor** runs a PowerShell script with Windows PowerShell 5.1 and shows its output and
   errors as they arrive. It can stop the script, copy or clear the output, and save the script to
-  the library with a name and a description.
+  the library with a name and a description. What you have not saved is back in the editor after the
+  app was closed or restarted as administrator.
 
 ### Settings
 - Theme: light, dark or that of Windows. The Mica backdrop where Windows supports it. A black
@@ -353,7 +354,8 @@ condition, to switch on the task history, and for three of the quick actions. Th
 
 The app keeps its own files in `%LOCALAPPDATA%\TRGamer-tech\FluentTaskScheduler`: the settings
 (`settings.json`), the logs, the scripts you saved in the library (`Scripts`; the built-in ones come
-with the app), the record of snoozes (`snooze.json`) and the execution history log
+with the app), a script that was in the editor and not saved when the app was closed
+(`unsaved-script-*.json`), the record of snoozes (`snooze.json`) and the execution history log
 (`ExecutionHistory`). The Data section of the settings shows the path and opens the folder. The
 environment variable `FLUENTTASKSCHEDULER_DATA` makes the app use another folder instead. The tasks
 themselves live in the Task Scheduler, not in the app.

@@ -30,7 +30,7 @@ public sealed class DataFolderMoveTests : IDisposable
         "ExecutionHistory/runs-2026-10.jsonl", "ExecutionHistory/runs-2026-11.jsonl",
         "settings.json", "settings.unreadable.json",
         "snooze.json", "snooze.unreadable-20261118-093000.json",
-        "snooze_suppressed.json", "task_snoozes.json", "user_templates.json"
+        "snooze_suppressed.json", "task_snoozes.json", "unsaved-script-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.json", "user_templates.json"
     ];
 
     /// <summary>Two scripts as the editor of version 1.9 saved them, and the list version 2.0 keeps next to them.</summary>

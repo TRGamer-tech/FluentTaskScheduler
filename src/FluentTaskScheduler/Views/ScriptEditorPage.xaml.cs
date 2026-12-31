@@ -18,6 +18,7 @@ public sealed partial class ScriptEditorPage : Page
     public ScriptEditorPage(ScriptEditorViewModel viewModel)
     {
         ViewModel = viewModel;
+        ViewModel.Begin();
         InitializeComponent();
 
         // Never removed: the view model and this page both belong to the window and go together.

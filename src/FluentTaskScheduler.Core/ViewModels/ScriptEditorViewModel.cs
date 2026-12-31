@@ -59,6 +59,9 @@ public sealed partial class ScriptEditorViewModel(
     private string? _scriptId;
     private (string Name, string Description, string Text) _saved = ("", "", "");
 
+    /// <summary>Whether the editor has been used, here or before this one took over from another.</summary>
+    private bool _hasBegun;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string _name = "";
@@ -82,11 +85,26 @@ public sealed partial class ScriptEditorViewModel(
     private bool CanSave => HasText && !string.IsNullOrWhiteSpace(Name);
 
     /// <summary>
+    /// To be called before the editor of a window is first used; after that it does nothing. If
+    /// another editor was closed with a script that was not saved yet, that script comes back in
+    /// this one, and is still not saved.
+    /// </summary>
+    public void Begin()
+    {
+        if (_hasBegun) return;
+        _hasBegun = true;
+
+        if (UnsavedScript.Take(paths) is { } left)
+            (_scriptId, Name, Description, Text) = (left.Id, left.Name, left.Description, left.Text);
+    }
+
+    /// <summary>
     /// Puts a script of the library into the editor. Asks first if that would discard changes.
     /// </summary>
     /// <returns>False when the editor still holds what it held: the user said no, or the script could not be read.</returns>
     public async Task<bool> OpenAsync(LibraryScript script)
     {
+        Begin();
         if (!await MayDiscardChangesAsync()) return false;
 
         try
@@ -107,6 +125,7 @@ public sealed partial class ScriptEditorViewModel(
     [RelayCommand]
     public async Task<bool> NewAsync()
     {
+        Begin();
         if (!await MayDiscardChangesAsync()) return false;
 
         Load(null, "", "", "");
@@ -175,12 +194,14 @@ public sealed partial class ScriptEditorViewModel(
     /// Takes over from the editor this one replaces: its script, together with what of it is not
     /// saved yet, its output, and the run of the script if one is under way. A window gets new
     /// pages and view models when, for one, its language changes. The editor that was replaced
-    /// shows nothing more after this, and disposing of it ends nothing.
+    /// shows nothing more after this, and disposing of it ends nothing and leaves nothing.
     /// </summary>
     public void ContinueFrom(ScriptEditorViewModel previous)
     {
         Load(previous._scriptId, previous.Name, previous.Description, previous.Text);
         _saved = previous._saved;
+        _hasBegun = previous._hasBegun;
+        previous._saved = previous.Current(); // What is not saved yet is for this editor to keep.
 
         foreach (OutputLine line in previous.Output) Output.Add(line);
         _unfinished = previous._unfinished;
@@ -190,8 +211,18 @@ public sealed partial class ScriptEditorViewModel(
         Show(run);
     }
 
-    /// <summary>Ends the script if one is running that no other editor has taken over.</summary>
-    public void Dispose() => _run?.Abandon();
+    /// <summary>
+    /// Ends the script if one is running that no other editor has taken over, and leaves what is
+    /// not saved yet for the next editor: the app also ends to start again as administrator.
+    /// </summary>
+    public void Dispose()
+    {
+        _run?.Abandon();
+
+        if (!HasText || Current() == _saved) return;
+        new UnsavedScript(_scriptId, Name, Description, Text).Leave(paths);
+        _saved = Current();
+    }
 
     private void Load(string? id, string name, string description, string text)
     {

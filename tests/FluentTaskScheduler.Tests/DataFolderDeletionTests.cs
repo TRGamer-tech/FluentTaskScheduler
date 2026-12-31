@@ -18,7 +18,7 @@ public sealed class DataFolderDeletionTests : IDisposable
         "App_Log.txt", "App_Log_001.txt", "Crash_Log.txt", "Error_Log.txt",
         "ExecutionHistory/runs-2026-11.jsonl",
         "Scripts/0f8fad5b-d9cb-469f-a165-70867728950e.ps1", "Scripts/scripts.json",
-        "settings.json", "settings.json.tmp", "snooze.json", "start-with-windows"
+        "settings.json", "settings.json.tmp", "snooze.json", "start-with-windows", "unsaved-script-6a4be0a5cf0c4b6a8e4d1f0a1c2b3d4e.json"
     ];
 
     /// <summary>What Velopack keeps in the folder it installs the app into for one user, and a file of the user's own.</summary>

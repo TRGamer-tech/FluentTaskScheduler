@@ -40,6 +40,16 @@ public sealed class ScriptEditorViewModelTests : IDisposable
         return successor;
     }
 
+    /// <summary>The editor of another window, or of the next start of the app, once it is opened.</summary>
+    private ScriptEditorViewModel NextEditor()
+    {
+        ScriptEditorViewModel next = NewEditor(new InlineUiThread());
+        next.Begin();
+        return next;
+    }
+
+    private string[] LeftScripts => Directory.GetFiles(_folder.Path, "unsaved-script-*");
+
     /// <summary>The copy of the script that the started program was told to run.</summary>
     private string RunCopy => Regex.Match(_runner.Last.Request.Arguments, "-File \"([^\"]+)\"").Groups[1].Value;
 
@@ -518,6 +528,138 @@ public sealed class ScriptEditorViewModelTests : IDisposable
 
         await successor.SaveCommand.ExecuteAsync(null);
         Assert.Equal("Get-Date -Format s", _store.ReadText(Assert.Single(_store.GetScripts()).Id));
+    }
+
+    [Fact]
+    public async Task AScriptNotSavedWhenItsEditorCloses_IsInTheNextOne_AndStillNotSaved()
+    {
+        _editor.Name = "Clock";
+        _editor.Description = "Tells the time.";
+        _editor.Text = "Get-Date\r# 東京 \"now\"";
+        _editor.Dispose();
+
+        ScriptEditorViewModel next = NextEditor();
+
+        Assert.Equal(("Clock", "Tells the time.", "Get-Date\r# 東京 \"now\""), (next.Name, next.Description, next.Text));
+        Assert.Empty(LeftScripts);
+        _prompts.Confirm = false;
+        Assert.False(await next.NewAsync());
+        Assert.Single(_prompts.Shown);
+    }
+
+    [Fact]
+    public async Task ChangesToAScriptOfTheLibrary_NotSavedWhenTheEditorCloses_AreStillChangesToThatScript()
+    {
+        LibraryScript script = _store.Save(null, "Clock", "", "Get-Date");
+        await _editor.OpenAsync(script);
+        _editor.Text = "Get-Date -Format s";
+        _editor.Dispose();
+
+        await NextEditor().SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal((script.Id, "Get-Date -Format s"), (Assert.Single(_store.GetScripts()).Id, _store.ReadText(script.Id)));
+    }
+
+    [Fact]
+    public void EveryWindow_CanLeaveAScript_AndEachIsTakenOnce_TheLastFirst()
+    {
+        _editor.Text = "first";
+        _editor.Dispose();
+        File.SetLastWriteTimeUtc(Assert.Single(LeftScripts), DateTime.UtcNow.AddMinutes(-5));
+        ScriptEditorViewModel second = NewEditor(new InlineUiThread());
+        second.Text = "second";
+        second.Dispose();
+
+        Assert.Equal(["second", "first", ""], new[] { NextEditor(), NextEditor(), NextEditor() }.Select(editor => editor.Text));
+    }
+
+    [Fact]
+    public async Task AnEditorWithNothingToSave_LeavesNothing()
+    {
+        _editor.Dispose();
+
+        ScriptEditorViewModel blank = NewEditor(new InlineUiThread());
+        (blank.Name, blank.Text) = ("Clock", " \r ");
+        blank.Dispose();
+
+        ScriptEditorViewModel saved = NewEditor(new InlineUiThread());
+        (saved.Name, saved.Text) = ("Clock", "Get-Date");
+        await saved.SaveCommand.ExecuteAsync(null);
+        saved.Dispose();
+
+        Assert.Empty(LeftScripts);
+    }
+
+    [Fact]
+    public void AnEditorThatWasTakenOver_LeavesNothing_AndTheOneThatTookOverDoes()
+    {
+        _editor.Text = "not saved yet";
+
+        ScriptEditorViewModel successor = TakeOver(_editor);
+        Assert.Empty(LeftScripts);
+        successor.Dispose();
+
+        Assert.Single(LeftScripts);
+    }
+
+    /// <summary>The pages of a window are built anew when its language changes, whether or not the editor has been looked at.</summary>
+    [Fact]
+    public void AScriptLeft_WaitsForTheEditorToBeOpened_AlsoWhenThePagesAreBuiltAnewBefore()
+    {
+        _editor.Text = "not saved yet";
+        _editor.Dispose();
+
+        ScriptEditorViewModel editor = TakeOver(NewEditor(new InlineUiThread()));
+        Assert.Equal("", editor.Text);
+        Assert.Single(LeftScripts);
+
+        editor.Begin();
+        Assert.Equal("not saved yet", editor.Text);
+    }
+
+    /// <summary>From the library the editor is used before its page has been opened.</summary>
+    [Fact]
+    public async Task AScriptLeft_IsNotReplacedWithoutAsking_ByOneFromTheLibrary()
+    {
+        LibraryScript script = _store.Save(null, "Clock", "", "Get-Date");
+        _editor.Text = "not saved yet";
+        _editor.Dispose();
+        ScriptEditorViewModel next = NewEditor(new InlineUiThread());
+        _prompts.Confirm = false;
+
+        Assert.False(await next.OpenAsync(script));
+
+        Assert.Equal("not saved yet", next.Text);
+        Assert.Single(_prompts.Shown);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{ \"Id\": null, \"Name\": \"Clock\"")]
+    [InlineData("{ \"Id\": null, \"Name\": \"Clock\", \"Description\": \"\" }")]
+    [InlineData("{ \"Id\": null, \"Name\": \"Clock\", \"Description\": \"\", \"Text\": null }")]
+    public void AFileThatCannotBeRead_StaysWhereItIs_AndTheNextOneIsTaken(string damaged)
+    {
+        _editor.Text = "not saved yet";
+        _editor.Dispose();
+        File.SetLastWriteTimeUtc(Assert.Single(LeftScripts), DateTime.UtcNow.AddMinutes(-5));
+        string file = _folder.File("unsaved-script-damaged.json");
+        File.WriteAllText(file, damaged);
+
+        Assert.Equal("not saved yet", NextEditor().Text);
+        Assert.Equal([file], LeftScripts);
+    }
+
+    [Fact]
+    public void WithoutAFolderToWriteToOrReadFrom_AnEditorClosesAndOpensAllTheSame()
+    {
+        _editor.Text = "not saved yet";
+        Directory.Delete(_folder.Path, recursive: true);
+
+        _editor.Dispose();
+
+        Assert.Equal("", NextEditor().Text);
     }
 
     [Fact]

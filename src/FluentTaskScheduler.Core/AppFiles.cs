@@ -34,6 +34,7 @@ internal static class AppFiles
     [
         "settings.json", "settings.unreadable.json",
         "snooze.json", "snooze.unreadable-*.json",
+        "unsaved-script-*.json",
         StartWithWindowsNote.FileName,
         // Version 1.9: its snooze state and its list of saved scripts.
         "task_snoozes.json", "snooze_suppressed.json", "user_templates.json",
