@@ -21,6 +21,8 @@ public sealed partial class ImportTaskDialog : ContentDialog
         try
         {
             args.Cancel = !await ViewModel.ImportAsync();
+            // What is in the way shows at the top, which can be out of sight.
+            if (args.Cancel) ImportScroller.ChangeView(null, 0, null);
         }
         finally
         {
