@@ -246,6 +246,10 @@ public sealed partial class TasksPage : Page
         else TaskList.SelectedItems.Remove(row);
     }
 
+    // The row takes a press that is let go of as a click on it, and that comes before the tap. It
+    // passes over a press that the badge has dealt with already.
+    private void CategoryBadge_PointerPressed(object sender, PointerRoutedEventArgs e) => e.Handled = true;
+
     private void CategoryBadge_Tapped(object sender, TappedRoutedEventArgs e)
     {
         e.Handled = true;

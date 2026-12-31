@@ -251,7 +251,8 @@
                                 <TextBlock Text="{x:Bind local:TasksPage.NextRunText(NextRunTime), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                            Visibility="{x:Bind local:TasksPage.VisibleIfSet(NextRunTime), Mode=OneWay}" VerticalAlignment="Center"/>
                                 <Border Style="{StaticResource BadgeStyle}" Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                        Visibility="{x:Bind local:TasksPage.VisibleIfText(Category), Mode=OneWay}" Tapped="CategoryBadge_Tapped"
+                                        Visibility="{x:Bind local:TasksPage.VisibleIfText(Category), Mode=OneWay}"
+                                        PointerPressed="CategoryBadge_PointerPressed" Tapped="CategoryBadge_Tapped"
                                         ToolTipService.ToolTip="{x:Bind l:Loc.Get('Main.Badge.FilterByCategory')}">
                                     <TextBlock Text="{x:Bind Category, Mode=OneWay}" Style="{StaticResource BadgeTextStyle}"
                                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
