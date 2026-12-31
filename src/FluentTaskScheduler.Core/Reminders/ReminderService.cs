@@ -134,6 +134,14 @@ public sealed class ReminderService : IDisposable
             // A task that is snoozed on its own is disabled, so the first test covers it.
             if (!task.IsEnabled || task.IsHidden || WindowsTasks.Contains(task.Path) || task.NextRunTime is not { } nextRun) continue;
 
+            // For a trigger with a random delay, Task Scheduler can name another moment whenever it is
+            // asked. So the run that was announced stays the next one for as long as it is ahead.
+            if (_announced.TryGetValue(task.Path, out DateTimeOffset announcedRun) && announcedRun > now)
+            {
+                announced[task.Path] = announcedRun;
+                continue;
+            }
+
             DateTimeOffset run = ToInstant(nextRun);
             if (run <= now) continue;
             if (task.LastRunTime is { } lastRun && run - ToInstant(lastRun) <= lead) continue;
@@ -144,8 +152,7 @@ public sealed class ReminderService : IDisposable
                 continue;
             }
 
-            if (!_announced.TryGetValue(task.Path, out DateTimeOffset announcedRun) || announcedRun != run)
-                _notifier.TaskRunsSoon(task.Name, (int)Math.Ceiling((run - now).TotalMinutes));
+            _notifier.TaskRunsSoon(task.Name, (int)Math.Ceiling((run - now).TotalMinutes));
             announced[task.Path] = run;
         }
 

@@ -327,6 +327,23 @@ public sealed class ReminderServiceTests : SnoozeTestBase
         Assert.True(Store.Listings > 5);
     }
 
+    /// <summary>For a trigger with a random delay, Task Scheduler can name another moment whenever it is asked.</summary>
+    [Fact]
+    public void ARunWithARandomDelay_IsAnnouncedOnce()
+    {
+        Settings.Update(settings => settings with { ReminderLeadMinutes = 30 });
+        Store.Add(Backup);
+        var random = new Random(1);
+        void DrawDelay() => RunsAt(Backup, Start.AddHours(2).AddMinutes(random.Next(30)));
+        DrawDelay();
+        Store.Listed = DrawDelay;
+        StartReminders();
+
+        for (int minute = 0; minute < 120; minute++) AdvanceMinutes(1);
+
+        Assert.Single(Announced);
+    }
+
     [Fact]
     public void RunTimes_AreReadAsTheLocalTimesTheyAre()
     {
