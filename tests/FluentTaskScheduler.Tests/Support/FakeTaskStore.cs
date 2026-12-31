@@ -196,12 +196,14 @@ public sealed class FakeTaskStore : ITaskStore
 
     /// <summary>
     /// Gives a task another path, as <see cref="FakeTaskFolders"/> does when it moves the task or
-    /// its folder. Like Windows, it leaves a protected task where it is and never replaces another task.
+    /// its folder. Like Windows, it leaves a task where it is that is protected or needs a password,
+    /// and never replaces another task.
     /// </summary>
     public void Move(string from, string to)
     {
         TaskDraft task = Load(from);
         if (Protected.Contains(from)) throw new TaskAccessDeniedException(from, new UnauthorizedAccessException());
+        if (task.StoresPassword) throw new TaskNeedsPasswordException(from);
         if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase) && _tasks.ContainsKey(to)) throw new TaskExistsException(to);
 
         _tasks.Remove(from);

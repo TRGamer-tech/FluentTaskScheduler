@@ -243,6 +243,21 @@ public sealed class FoldersViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ATaskThatNeedsAPasswordToBeMoved_IsNamed_AndTheRestOfItsFolderMoves()
+    {
+        _store.Add(@"\Jobs\Backup").Add(@"\Jobs\Stored", draft: new TaskDraft { StoresPassword = true });
+        await _folders.ReloadAsync();
+        await _tasks.ReloadAsync();
+        _prompts.Text = "Archive";
+
+        await _folders.RenameAsync(Node(@"\Jobs"));
+
+        Assert.NotNull(_tasks.Find(@"\Archive\Backup"));
+        Assert.NotNull(_tasks.Find(@"\Jobs\Stored"));
+        Assert.Equal($"Error: Folders.Error.PartlyMoved{Environment.NewLine}Tasks.Error.MoveNeedsPassword", _prompts.Shown.Last());
+    }
+
+    [Fact]
     public async Task AFolderWindowsDeletesOnlyInPart_LeavesTheTreeAndTheListShowingWhatIsLeft()
     {
         _store.Add(@"\Jobs\Backup").Add(@"\Jobs\Kept").Protected.Add(@"\Jobs\Kept");

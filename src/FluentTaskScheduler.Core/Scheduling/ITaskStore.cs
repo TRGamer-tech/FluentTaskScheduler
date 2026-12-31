@@ -139,6 +139,16 @@ public sealed class TaskChangedException : InvalidOperationException
     public TaskChangedException(string name) : base($"The triggers or actions of the task '{name}' were changed elsewhere since it was loaded.") { }
 }
 
+/// <summary>
+/// A task cannot be moved: that means to register it again, and Windows wants the password of its
+/// account for that (<see cref="TaskDraft.StoresPassword"/>).
+/// </summary>
+public sealed class TaskNeedsPasswordException : InvalidOperationException
+{
+    public string Path { get; }
+    public TaskNeedsPasswordException(string path) : base($"The task '{path}' cannot be moved without the password of its account.") => Path = path;
+}
+
 /// <summary>The task's account could not be used: its password is missing or wrong, or the account does not exist.</summary>
 public sealed class TaskAccountException : Exception
 {

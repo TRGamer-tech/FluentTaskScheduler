@@ -507,6 +507,20 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal(["Error: Tasks.Error.Denied"], _prompts.Shown);
     }
 
+    [Fact]
+    public async Task ATaskThatNeedsAPasswordToBeMoved_StaysWithItsSnooze_AndTheOthersMove()
+    {
+        _store.Add(@"\Stored", draft: new TaskDraft { StoresPassword = true });
+        await _tasks.ReloadAsync();
+        _tasks.Select([Row(@"\Stored"), Row(@"\Backup")]);
+
+        await _tasks.MoveToFolderAsync(null, @"\Reports");
+
+        Assert.Equal([@"TaskMoved \Backup -> \Reports\Backup"], _snoozeService.Calls);
+        Assert.Contains(@"\Stored", Shown);
+        Assert.Equal(["Error: Tasks.Error.MoveNeedsPassword"], _prompts.Shown);
+    }
+
     private static TaskDraft Starting(params string[] onSuccess) => new()
     {
         Actions = [new ActionDraft { SourceIndex = 0, Path = "next.exe" }],

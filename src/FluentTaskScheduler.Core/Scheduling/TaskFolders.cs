@@ -20,19 +20,21 @@ public interface ITaskFolders
     /// <summary>Moves a task into another folder.</summary>
     /// <returns>The task's new path.</returns>
     /// <exception cref="TaskExistsException">The folder already has a task of that name.</exception>
+    /// <exception cref="TaskNeedsPasswordException">The task can only be registered with the password of its account; it is where it was.</exception>
     /// <exception cref="TaskAccessDeniedException">Windows refused a part of the move; the task is where it was.</exception>
     /// <exception cref="TaskDuplicatedException">The task could be removed neither from its folder nor from the new one.</exception>
     string MoveTask(string taskPath, string folderPath);
 
     /// <summary>
     /// Moves a folder with everything in it to <paramref name="newPath"/>; giving it a new name in
-    /// the same place is a rename. A task that cannot be removed from the folder stays there, and
-    /// so does the folder; everything else moves.
+    /// the same place is a rename. A task that cannot be removed from the folder, or cannot be
+    /// registered again without a password, stays there, and so does the folder; everything else moves.
     /// </summary>
     /// <returns>Each task that moved, in the order the moves happened.</returns>
     /// <exception cref="FolderExistsException">There is already a folder at the new path.</exception>
     /// <exception cref="InvalidOperationException">The new path lies inside the folder.</exception>
     /// <exception cref="TaskAccessDeniedException">Windows refused the move; no task moved.</exception>
+    /// <exception cref="TaskNeedsPasswordException">No task moved: none can without a password, or one cannot and only the case of the name was to change.</exception>
     /// <exception cref="FolderPartlyMovedException">Some tasks moved, and at least one stayed where it was.</exception>
     IReadOnlyList<TaskMove> MoveFolder(string path, string newPath);
 }
@@ -130,11 +132,12 @@ public sealed class TaskFolders : ITaskFolders
         try
         {
             // Task Scheduler takes a name that differs only in case for the folder that has it, so
-            // such a rename goes by way of a name of its own.
+            // such a rename goes by way of a name of its own. A task that has to stay would keep
+            // the folder, and with it the name, so nothing moves if there is one.
             if (string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase))
             {
                 string interim = $"{newPath} ({Guid.NewGuid().ToString("N")[..8]})";
-                Move(path, interim, moved);
+                Move(path, interim, moved, onlyAsAWhole: true);
                 Move(interim, newPath, moved);
             }
             else
@@ -150,7 +153,7 @@ public sealed class TaskFolders : ITaskFolders
     }
 
     /// <summary>The move of <see cref="MoveFolder"/>, adding each task to <paramref name="moved"/> once it has moved.</summary>
-    private static void Move(string path, string newPath, List<TaskMove> moved)
+    private static void Move(string path, string newPath, List<TaskMove> moved, bool onlyAsAWhole = false)
     {
         if (TaskPaths.IsWithin(newPath, path)) throw new InvalidOperationException("A folder cannot be moved into itself.");
 
@@ -162,9 +165,11 @@ public sealed class TaskFolders : ITaskFolders
         {
             TaskFolder target = TaskPaths.GetOrCreateFolder(service, newPath);
             var copied = new List<(TaskFolder Folder, string Name, TaskFolder CopyFolder)>();
+            var staying = new List<TaskNeedsPasswordException>();
             try
             {
-                CopyContent(source, target, copied);
+                CopyContent(source, target, copied, staying);
+                if (staying.Count > 0 && (onlyAsAWhole || copied.Count == 0)) throw staying[0];
             }
             catch
             {
@@ -180,7 +185,7 @@ public sealed class TaskFolders : ITaskFolders
 
             // Every original goes now that its copy is in place. One that cannot be removed keeps
             // its place and loses its copy instead, and the others still move.
-            Exception? failure = null;
+            Exception? failure = staying.FirstOrDefault();
             foreach (var (folder, name, copyFolder) in copied)
             {
                 try
@@ -219,22 +224,35 @@ public sealed class TaskFolders : ITaskFolders
         foreach (TaskFolder subFolder in subFolders) Collect(subFolder, paths);
     }
 
-    /// <summary>Copies everything in <paramref name="source"/> to <paramref name="target"/> and notes each task copied, with the folder its copy is in.</summary>
-    private static void CopyContent(TaskFolder source, TaskFolder target, List<(TaskFolder Folder, string Name, TaskFolder CopyFolder)> copied)
+    /// <summary>
+    /// Copies everything in <paramref name="source"/> to <paramref name="target"/> and notes each
+    /// task copied, with the folder its copy is in, and each that cannot be copied without a password.
+    /// </summary>
+    private static void CopyContent(TaskFolder source, TaskFolder target, List<(TaskFolder Folder, string Name, TaskFolder CopyFolder)> copied, List<TaskNeedsPasswordException> staying)
     {
         foreach (var task in source.Tasks.ToList())
         {
-            Copy(task, target);
-            copied.Add((source, task.Name, target));
+            try
+            {
+                Copy(task, target);
+                copied.Add((source, task.Name, target));
+            }
+            catch (TaskNeedsPasswordException ex)
+            {
+                staying.Add(ex);
+            }
         }
-        foreach (TaskFolder sub in source.SubFolders.ToList()) CopyContent(sub, target.CreateFolder(sub.Name), copied);
+        foreach (TaskFolder sub in source.SubFolders.ToList()) CopyContent(sub, target.CreateFolder(sub.Name), copied, staying);
     }
 
     /// <exception cref="TaskExistsException">The target folder already has a task of that name; it is left as it is.</exception>
+    /// <exception cref="TaskNeedsPasswordException">The task can only be registered with the password of its account.</exception>
     private static void Copy(Microsoft.Win32.TaskScheduler.Task task, TaskFolder target)
     {
         TaskDefinition definition = task.Definition;
-        var (userId, logonType) = TaskRegistration.Keeping(definition.Principal, TaskAccounts.Of(definition));
+        TaskAccount account = TaskAccounts.Of(definition);
+        var (userId, logonType) = TaskRegistration.Keeping(definition.Principal, account);
+        if (TaskRegistration.NeedsPassword(logonType, account)) throw new TaskNeedsPasswordException(task.Path);
         TaskRegistration.Register(target, task.Name, definition, userId, password: null, logonType, TaskCreation.Create);
     }
 

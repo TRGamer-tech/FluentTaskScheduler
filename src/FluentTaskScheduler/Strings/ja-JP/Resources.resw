@@ -832,6 +832,7 @@
   <data name="Folders.Error.PartlyMoved" xml:space="preserve"><value>一部のタスクは移動できず、「{0}」に残っています。他のタスクは移動しました。</value></data>
   <data name="Tasks.Error.CompletionActionsKept" xml:space="preserve"><value>次のタスクは変更できなかったため、完了時アクションでは引き続き以前のパスのタスクが開始されます:</value></data>
   <data name="Tasks.Error.OnlyWithPassword" xml:space="preserve"><value>「{0}」: このタスクは、アカウントのパスワードを入力してエディターでのみ変更できます。</value></data>
+  <data name="Tasks.Error.MoveNeedsPassword" xml:space="preserve"><value>「{0}」は移動できません。移動には、そのアカウントのパスワードが必要です。代わりに、タスクをエクスポートして移動先のフォルダーにインポートし、元のタスクを削除してください。</value></data>
   <data name="Tasks.SelectFormat" xml:space="preserve"><value>「{0}」を選択</value></data>
   <data name="Tasks.EnableFormat" xml:space="preserve"><value>「{0}」を有効にする</value></data>
   <data name="Snooze.Error.RecordUnreadable" xml:space="preserve"><value>以前のスヌーズの記録「{0}」を読み取れなかったため、変更せずにそのままにしています。アプリを再起動するまで、新たに記録することはできません。必要に応じて、再起動の前にこのファイルを別の場所へ移動してください。</value></data>

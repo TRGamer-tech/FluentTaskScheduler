@@ -299,6 +299,8 @@ public sealed partial class FoldersViewModel(ITaskFolders folders, TasksViewMode
                 return Loc.Format("Tasks.Error.Gone", name);
             case TaskDuplicatedException twice:
                 return Loc.Format("Tasks.Error.Duplicated", twice.Path, twice.CopyPath);
+            case TaskNeedsPasswordException staying:
+                return Loc.Format("Tasks.Error.MoveNeedsPassword", TaskPaths.NameOf(staying.Path));
             default:
                 // Task Scheduler refuses with whatever COM error fits; the text is the best there is to show.
                 Serilog.Log.Error(ex, "A change of the folder {Name} failed", name);

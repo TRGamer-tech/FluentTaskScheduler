@@ -832,6 +832,7 @@ Restart now to apply the update?</value></data>
   <data name="Folders.Error.PartlyMoved" xml:space="preserve"><value>Some tasks could not be moved and stay in '{0}'. The others were moved.</value></data>
   <data name="Tasks.Error.CompletionActionsKept" xml:space="preserve"><value>The completion actions of these tasks still start tasks by the paths they had before, because these tasks could not be changed:</value></data>
   <data name="Tasks.Error.OnlyWithPassword" xml:space="preserve"><value>'{0}': this task can only be changed in the editor, with the password of its account.</value></data>
+  <data name="Tasks.Error.MoveNeedsPassword" xml:space="preserve"><value>'{0}' stays where it is: moving it would take the password of its account. Export the task, import it into the other folder and delete it here instead.</value></data>
   <data name="Tasks.SelectFormat" xml:space="preserve"><value>Select {0}</value></data>
   <data name="Tasks.EnableFormat" xml:space="preserve"><value>Enable {0}</value></data>
   <data name="Snooze.Error.RecordUnreadable" xml:space="preserve"><value>The record of earlier snoozes in '{0}' could not be read and was left untouched. Nothing new can be recorded until the app has been restarted, if necessary after that file has been moved elsewhere.</value></data>

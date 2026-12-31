@@ -90,6 +90,35 @@ public class TaskFoldersTests
     }
 
     [SkippableFact]
+    public void ATaskThatNeedsThePasswordOfItsAccount_StaysWhereItIs_AndTheRestOfItsFolderMoves()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, NeedsElevation);
+        using var sandbox = new SchedulerSandbox();
+        using var user = new TemporaryUser();
+        string old = sandbox.FolderPath + @"\Old", moved = sandbox.FolderPath + @"\New";
+        var folder = sandbox.Folder.CreateFolder("Old");
+        folder.RegisterTaskDefinition("Free", SampleTasks.Simple(sandbox.Service));
+        folder.RegisterTaskDefinition("Stored", SampleTasks.Simple(sandbox.Service), TaskCreation.CreateOrUpdate, user.Name, user.Password, TaskLogonType.Password);
+
+        Assert.Equal(old + @"\Stored", Assert.Throws<TaskNeedsPasswordException>(() => _folders.MoveTask(old + @"\Stored", sandbox.FolderPath)).Path);
+        // Only the case changes: the folder cannot be there under both names.
+        Assert.Throws<TaskNeedsPasswordException>(() => _folders.MoveFolder(old, sandbox.FolderPath + @"\OLD"));
+        Assert.True(_store.Exists(old + @"\Free"));
+        Assert.Equal([old], _folders.GetFolders().Where(path => path.StartsWith(sandbox.FolderPath + @"\", StringComparison.Ordinal)));
+
+        var partly = Assert.Throws<FolderPartlyMovedException>(() => _folders.MoveFolder(old, moved));
+
+        Assert.IsType<TaskNeedsPasswordException>(partly.InnerException);
+        Assert.Equal([new TaskMove(old + @"\Free", moved + @"\Free")], partly.Moved);
+        Assert.True(_store.Exists(old + @"\Stored"));
+        Assert.False(_store.Exists(moved + @"\Stored"));
+
+        // With nothing left that can move, the folder stays as it is.
+        Assert.Throws<TaskNeedsPasswordException>(() => _folders.MoveFolder(old, sandbox.FolderPath + @"\Newer"));
+        Assert.DoesNotContain(sandbox.FolderPath + @"\Newer", _folders.GetFolders());
+    }
+
+    [SkippableFact]
     public void RenamingAFolder_TakesItsTasksAndSubFoldersAlong()
     {
         Skip.IfNot(SchedulerSandbox.IsElevated, NeedsElevation);

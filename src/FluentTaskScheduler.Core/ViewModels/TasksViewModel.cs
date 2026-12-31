@@ -745,6 +745,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         TaskNotFoundException => Loc.Format("Tasks.Error.Gone", task.Name),
         TaskExistsException taken => Loc.Format("Tasks.Error.NameTakenInFolder", task.Name, FoldersViewModel.PathText(TaskPaths.ParentOf(taken.Path))),
         TaskDuplicatedException twice => Loc.Format("Tasks.Error.Duplicated", twice.Path, twice.CopyPath),
+        TaskNeedsPasswordException => Loc.Format("Tasks.Error.MoveNeedsPassword", task.Name),
         _ => Loc.Format("Tasks.Error.OtherFormat", task.Name, ex.Message)
     };
 

@@ -205,7 +205,7 @@ public sealed class FakeTaskFolders(FakeTaskStore tasks, params string[] folders
                 tasks.Move(task, to);
                 moved.Add(new TaskMove(task, to));
             }
-            catch (TaskAccessDeniedException ex)
+            catch (Exception ex) when (ex is TaskAccessDeniedException or TaskNeedsPasswordException)
             {
                 failure ??= ex;
             }
