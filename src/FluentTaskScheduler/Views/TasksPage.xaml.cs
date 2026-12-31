@@ -41,7 +41,10 @@ public sealed partial class TasksPage : Page
     /// <summary>Opens the editor for a new task and returns the path of what was created, or null.</summary>
     public Task<string?> CreateTaskAsync(TaskDraft? template = null) => ShowEditorAsync(ViewModel.EditNew(template));
 
-    /// <summary>Selects the task at <paramref name="path"/> and scrolls to it, loading the list first if it does not have the task yet.</summary>
+    /// <summary>
+    /// Selects the task at <paramref name="path"/>, scrolls to it and gives it the keyboard, so that the keys
+    /// of the list are for it. Loads the list first if it does not have the task yet.
+    /// </summary>
     public async Task ShowAsync(string path)
     {
         _folders.Reveal(path);
@@ -51,7 +54,26 @@ public sealed partial class TasksPage : Page
         if (ViewModel.Find(path) is not { } row) return;
 
         TaskList.SelectedItem = row;
-        TaskList.ScrollIntoView(row);
+
+        // A list that has just been put on screen has no rows yet that could have the keyboard.
+        if (TaskList.IsLoaded) Scroll();
+        else TaskList.Loaded += ScrollOnce;
+
+        void ScrollOnce(object sender, RoutedEventArgs e)
+        {
+            TaskList.Loaded -= ScrollOnce;
+            Scroll();
+        }
+
+        void Scroll()
+        {
+            TaskList.ScrollIntoView(row);
+            if (_dialogs.IsDialogOpen) return;
+
+            // Only the layout makes the row that can have the keyboard.
+            TaskList.UpdateLayout();
+            (TaskList.ContainerFromItem(row) as Control)?.Focus(FocusState.Programmatic);
+        }
     }
 
     /// <summary>Opens the dialog that snoozes all tasks until a moment of the user's choosing.</summary>

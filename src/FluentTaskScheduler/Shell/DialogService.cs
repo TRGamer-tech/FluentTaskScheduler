@@ -15,10 +15,15 @@ public interface IDialogService : IPrompts
     /// from one dialog to the next, close the first before asking for the second.
     /// </summary>
     Task<ContentDialogResult> ShowAsync(ContentDialog dialog);
+
+    /// <summary>Whether a dialog is open in this window. It has the keyboard, and does not get it back by itself from whoever takes it.</summary>
+    bool IsDialogOpen { get; }
 }
 
 public sealed class DialogService(WindowContext window) : IDialogService
 {
+    public bool IsDialogOpen => window.DialogQueue.CurrentCount == 0;
+
     public async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
         // WinUI refuses to open a second dialog in a window. The queue is the window's, so this
