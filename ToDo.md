@@ -95,6 +95,8 @@
 ### Speed
 - The app starts faster. On the computers that build it, the list can be used after 0.9 instead of
   1.3 seconds with an x64 processor, and after 1.7 instead of 2.3 with ARM64.
+- Task Scheduler is asked for the tasks of several folders at once. They are listed in little more
+  than half the time, at the start as well as with F5.
 - While a task runs and the window is hidden in the notification area, the app no longer goes on
   drawing the task's progress ring. On the same computers that took 6 % of a processor core for as
   long as the task ran.

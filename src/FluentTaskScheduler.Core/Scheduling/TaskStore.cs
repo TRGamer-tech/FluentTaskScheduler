@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using FluentTaskScheduler.Snoozing;
@@ -12,45 +13,78 @@ public sealed class TaskStore : ITaskStore
     // Every operation opens its own short-lived session with the Task Scheduler service.
     private static TaskService Open() => new();
 
+    /// <summary>
+    /// How many folders are read at the same time. Task Scheduler answers several readers at once, and
+    /// nearly all of the time goes into waiting for its answers. The other processors are for the window.
+    /// </summary>
+    private static readonly int SideBySide = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
     public IReadOnlyList<TaskRow> GetTasks(bool ofWindowsToo = true)
     {
-        using var service = Open();
-        var rows = new List<TaskRow>();
-        Collect(service.RootFolder, rows, ofWindowsToo);
-        return rows;
+        var folders = new List<string>();
+        using (var service = Open()) AddFolders(service.RootFolder, folders, ofWindowsToo);
+
+        var rows = new List<TaskRow>[folders.Count];
+        try
+        {
+            // Every reader has a session of its own. The tasks end up in the order of the folders all the same.
+            Parallel.For(0, folders.Count, new ParallelOptions { MaxDegreeOfParallelism = SideBySide }, Open,
+                (i, _, service) =>
+                {
+                    rows[i] = TasksIn(service, folders[i]);
+                    return service;
+                },
+                service => service.Dispose());
+        }
+        catch (AggregateException ex)
+        {
+            // Every reader reports its own trouble. The first says what is wrong.
+            ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]);
+        }
+        return [.. rows.SelectMany(inFolder => inFolder)];
     }
 
     /// <summary>
-    /// Walks the folder tree by hand instead of using <c>TaskFolder.AllTasks</c>: that enumeration
-    /// stops at the first folder or task it cannot read, and everything after it would be missing.
-    /// A folder that is deleted while the tree is walked is skipped the same way; Task Scheduler
-    /// reports it as a file or path that does not exist.
+    /// Adds the path of <paramref name="folder"/> and of every folder below it. The tree is walked by
+    /// hand instead of using <c>TaskFolder.AllTasks</c>: that enumeration stops at the first folder or
+    /// task it cannot read, and everything after it would be missing.
     /// </summary>
-    internal static void Collect(TaskFolder folder, List<TaskRow> rows, bool ofWindowsToo = true)
+    internal static void AddFolders(TaskFolder folder, List<string> paths, bool ofWindowsToo = true)
     {
         if (!ofWindowsToo && WindowsTasks.IsTheirFolder(folder.Path)) return;
-
-        try
-        {
-            foreach (var task in folder.Tasks.Where(task => !WindowsSnoozeAlarms.Contains(task.Path))) rows.Add(TaskRowReader.Read(task));
-        }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException)
-        {
-            Serilog.Log.Warning(ex, "The tasks in folder {Folder} could not be listed", folder.Path);
-        }
+        paths.Add(folder.Path);
 
         TaskFolder[] subFolders;
         try
         {
             subFolders = folder.SubFolders.ToArray();
         }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException)
         {
             Serilog.Log.Warning(ex, "The sub-folders of {Folder} could not be listed", folder.Path);
             return;
         }
 
-        foreach (var subFolder in subFolders) Collect(subFolder, rows, ofWindowsToo);
+        foreach (var subFolder in subFolders) AddFolders(subFolder, paths, ofWindowsToo);
+    }
+
+    /// <summary>
+    /// The tasks right in a folder. One that cannot be read, or was deleted since the tree was walked,
+    /// has none: Task Scheduler reports the latter as a file or path that does not exist.
+    /// </summary>
+    internal static List<TaskRow> TasksIn(TaskService service, string folder)
+    {
+        var rows = new List<TaskRow>();
+        try
+        {
+            if (service.GetFolder(folder) is { } found)
+                foreach (var task in found.Tasks.Where(task => !WindowsSnoozeAlarms.Contains(task.Path))) rows.Add(TaskRowReader.Read(task));
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException)
+        {
+            Serilog.Log.Warning(ex, "The tasks in folder {Folder} could not be listed", folder);
+        }
+        return rows;
     }
 
     public TaskRow? GetTask(string path)

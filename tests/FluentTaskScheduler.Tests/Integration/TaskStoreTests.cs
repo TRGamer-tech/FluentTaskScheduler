@@ -115,10 +115,29 @@ public class TaskStoreTests
         TaskFolder gone = sandbox.Folder.CreateFolder("Gone");
         sandbox.Folder.DeleteFolder("Gone");
 
-        var rows = new List<TaskRow>();
-        TaskStore.Collect(gone, rows);
+        var folders = new List<string>();
+        TaskStore.AddFolders(gone, folders);
 
-        Assert.Empty(rows);
+        Assert.Single(folders);
+        Assert.Empty(TaskStore.TasksIn(sandbox.Service, sandbox.FolderPath + @"\Gone"));
+    }
+
+    [SkippableFact]
+    public void TheTasks_AreListedFolderByFolder_EachBeforeTheFoldersInIt()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        TaskFolder first = sandbox.Folder.CreateFolder("A"), deeper = first.CreateFolder("Deeper"), second = sandbox.Folder.CreateFolder("B");
+        foreach (TaskFolder folder in new[] { second, deeper, first, sandbox.Folder })
+        {
+            folder.RegisterTaskDefinition("One", SampleTasks.Simple(sandbox.Service));
+            folder.RegisterTaskDefinition("Two", SampleTasks.Simple(sandbox.Service));
+        }
+
+        string[] listed = [.. _store.GetTasks().Select(task => task.Path).Where(path => path.StartsWith(sandbox.FolderPath + @"\", StringComparison.Ordinal))];
+
+        string[] folders = [sandbox.FolderPath, sandbox.FolderPath + @"\A", sandbox.FolderPath + @"\A\Deeper", sandbox.FolderPath + @"\B"];
+        Assert.Equal(folders.SelectMany(folder => new[] { folder + @"\One", folder + @"\Two" }), listed);
     }
 
     [SkippableFact]
