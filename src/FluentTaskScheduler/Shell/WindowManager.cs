@@ -112,14 +112,25 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
         foreach (Entry entry in _windows.ToList()) CloseForGood(entry);
     }
 
+    /// <summary>
+    /// Brings a window to the front, for a user who asked for it. One who has turned to another
+    /// program by then is not interrupted: Windows only lets the window's button in the taskbar flash.
+    /// </summary>
     private void Show(Entry entry)
     {
-        entry.HiddenOrder = 0;
-        SavePowerWhileAllAreHidden();
         AppWindow window = entry.Window.AppWindow;
         window.Show();
         if (window.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
+
+        // Not before: a window that was minimized still is as it begins to show, and would be
+        // hidden again at once.
+        entry.HiddenOrder = 0;
+        SavePowerWhileAllAreHidden();
+
+        BringOntoADisplay(entry.Window);
         entry.Window.Activate();
+        // Activating a window does not bring it in front of those of another program.
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(entry.Window));
     }
 
     private void Hide(Entry entry)
@@ -212,6 +223,23 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
         appWindow.MoveAndResize(new RectInt32(x, y, width, height));
     }
 
+    // Windows moves the windows that show when their display goes, and leaves the hidden ones where
+    // they were. By the time one is to show again, that can be beyond the edge of every display.
+    private void BringOntoADisplay(Window window)
+    {
+        AppWindow appWindow = window.AppWindow;
+        var middle = new PointInt32(appWindow.Position.X + appWindow.Size.Width / 2, appWindow.Position.Y + appWindow.Size.Height / 2);
+        if (DisplayArea.GetFromPoint(middle, DisplayAreaFallback.None) is not null) return;
+
+        OverlappedPresenter? maximized = appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } presenter ? presenter : null;
+        maximized?.Restore();
+        // Its place first: the size depends on the scaling of the display, which can be another one there.
+        RectInt32 workArea = DisplayArea.Primary.WorkArea;
+        appWindow.Move(new PointInt32(workArea.X, workArea.Y));
+        RestoreSize(window);
+        maximized?.Maximize();
+    }
+
     private void RememberSize(AppWindow sender, AppWindowChangedEventArgs args)
     {
         if (!args.DidSizeChange || sender.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }) return;
@@ -228,4 +256,7 @@ public sealed class WindowManager(IServiceProvider services, ISettingsStore sett
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint window);
 }
