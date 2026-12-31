@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using FluentTaskScheduler.Snoozing;
 using Microsoft.Win32.TaskScheduler;
 using ScheduledTask = Microsoft.Win32.TaskScheduler.Task;
@@ -334,7 +335,7 @@ public sealed class TaskStore : ITaskStore
         var definition = service.NewTask();
         try
         {
-            definition.XmlText = xml;
+            definition.XmlText = WithoutDeclaration(xml);
         }
         catch (Exception ex) when (ex is System.Xml.XmlException or InvalidOperationException or ArgumentException or COMException)
         {
@@ -343,6 +344,12 @@ public sealed class TaskStore : ITaskStore
         }
         return definition;
     }
+
+    /// <summary>
+    /// The declaration names the encoding of the file that <paramref name="xml"/> was read from.
+    /// Task Scheduler is handed a string, which is UTF-16, and refuses one that says it is UTF-8.
+    /// </summary>
+    internal static string WithoutDeclaration(string xml) => Regex.Replace(xml, @"\A<\?xml\s.*?\?>", "", RegexOptions.Singleline);
 
     private static ScheduledTask Find(TaskService service, string path) =>
         TaskLookup.Find(service, path) ?? throw new TaskNotFoundException(path);
