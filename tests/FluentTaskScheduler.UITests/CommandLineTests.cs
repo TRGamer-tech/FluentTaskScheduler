@@ -53,11 +53,24 @@ public class CommandLineTests
 
             Assert.Equal(0, exitCode);
             Assert.Contains("Started: " + tasks.PathOf("Started"), output);
-            Assert.True(Retry.WhileFalse(() => File.Exists(marker), TimeSpan.FromSeconds(30)).Success, "The task never ran.");
+            Assert.True(Retry.WhileFalse(() => IsWritten(marker), TimeSpan.FromSeconds(30)).Success, "The task never ran.");
         }
         finally
         {
             File.Delete(marker);
+        }
+    }
+
+    // The file is there a moment before the shell of the task has written it and let go of it. It cannot be deleted until then.
+    private static bool IsWritten(string file)
+    {
+        try
+        {
+            return File.Exists(file) && File.ReadAllText(file).Length > 0;
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 
