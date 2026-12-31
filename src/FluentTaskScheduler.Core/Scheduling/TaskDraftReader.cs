@@ -8,6 +8,9 @@ namespace FluentTaskScheduler.Scheduling;
 /// <summary>Reads a registered task into a <see cref="TaskDraft"/>.</summary>
 internal static class TaskDraftReader
 {
+    /// <summary>What Windows goes by when a task does not say how long the computer has to be idle.</summary>
+    private static readonly TimeSpan DefaultIdleDuration = TimeSpan.FromMinutes(10);
+
     public static TaskDraft Read(ScheduledTask task) => Read(task.Definition) with { Name = task.Name };
 
     public static TaskDraft Read(TaskDefinition definition)
@@ -32,7 +35,7 @@ internal static class TaskDraftReader
             StoresPassword = TaskRegistration.NeedsPassword(principal.LogonType, account),
 
             RunOnlyIfIdle = settings.RunOnlyIfIdle,
-            IdleDuration = settings.IdleSettings.IdleDuration,
+            IdleDuration = settings.IdleSettings.IdleDuration is var idle && idle > TimeSpan.Zero ? idle : DefaultIdleDuration,
             StopOnIdleEnd = settings.IdleSettings.StopOnIdleEnd,
             RunOnlyOnAcPower = settings.DisallowStartIfOnBatteries,
             StopOnBattery = settings.StopIfGoingOnBatteries,

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using FluentTaskScheduler.Scheduling;
 using FluentTaskScheduler.ViewModels;
 using Microsoft.Win32.TaskScheduler;
@@ -111,6 +112,31 @@ public class TaskDraftRoundTripTests
         using var sandbox = new SchedulerSandbox();
 
         Assert.Empty(Edit(sandbox, RegisterRichSystemTask(sandbox), draft => draft with { IdleDuration = TimeSpan.FromSeconds(30) }));
+    }
+
+    /// <summary>
+    /// A task can wait for an idle computer without saying for how long, as many made from task XML
+    /// do. Read as no time at all, it could not be saved: the editor asks for a minute or more.
+    /// </summary>
+    [SkippableFact]
+    public void ATaskThatDoesNotSayHowLongToBeIdle_IsReadWithTheTimeWindowsGoesBy_AndCanBeSaved()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        var definition = SampleTasks.Simple(sandbox.Service);
+        definition.Settings.RunOnlyIfIdle = true;
+        string xml = Regex.Replace(sandbox.Folder.RegisterTaskDefinition("Idle", definition).Xml,
+            "<IdleSettings>.*</IdleSettings>", "<IdleSettings><StopOnIdleEnd>true</StopOnIdleEnd></IdleSettings>", RegexOptions.Singleline);
+        var task = sandbox.Service.GetTask(new TaskStore().Import(xml, new TaskImportOptions(sandbox.FolderPath, "Idle for an unknown time")));
+        _out.WriteLine(task.Xml);
+
+        TaskDraft draft = TaskDraftReader.Read(task);
+
+        Assert.True(draft.RunOnlyIfIdle);
+        Assert.Equal(TimeSpan.FromMinutes(10), draft.IdleDuration);
+        Assert.Empty(TaskDraftValidator.Validate(draft));
+        Edit(sandbox, task, unchanged => unchanged);
+        Assert.Equal(draft, TaskDraftReader.Read(sandbox.Service.GetTask(task.Path)));
     }
 
     [SkippableFact]
