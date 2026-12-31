@@ -11,6 +11,9 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
 {
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
 
+    // Another program, a virus scanner for one, can have the file open, as a rule for moments only.
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
@@ -20,12 +23,21 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
     private readonly string _path;
     private readonly object _gate = new();
 
-    // Held while the file is written. A change only waits for _gate, and so never for the disk.
+    // Held while the file is read or written. A change only waits for _gate, and so never for the disk.
     private readonly object _file = new();
 
     private readonly ITimer _saveTimer;
     private volatile AppSettings _current;
     private bool _dirty;
+
+    /// <summary>
+    /// False until this store has read the file or written it. As long as that is so, the file may
+    /// hold settings that could not be read yet, and nothing is written over them.
+    /// </summary>
+    private bool _fileIsKnown;
+
+    /// <summary>The file could not be read or written, and the log says so.</summary>
+    private bool _fileFails;
 
     public SettingsStore(AppPaths paths, TimeProvider? time = null)
     {
@@ -61,27 +73,64 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
 
     public void Flush()
     {
+        SettingsChangedEventArgs? change = null;
         lock (_file)
         {
-            AppSettings current;
-            lock (_gate)
-            {
-                if (!_dirty) return;
-                current = _current;
-                _dirty = false;
-            }
-
             try
             {
-                AppFiles.Write(_path, JsonSerializer.SerializeToUtf8Bytes(current, Json));
+                if (!_fileIsKnown && ReadFile() is { } stored) change = TakeOver(stored);
+                else Save();
+                _fileFails = false;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Dirty again: the next change or the next Flush tries once more.
-                lock (_gate) _dirty = true;
-                Serilog.Log.Error(ex, "Settings could not be saved to {Path}", _path);
+                TryAgainLater(ex, "Settings could not be saved to {Path}");
             }
         }
+        if (change is not null) Changed?.Invoke(this, change);
+    }
+
+    private void Save()
+    {
+        AppSettings current;
+        lock (_gate)
+        {
+            if (!_dirty) return;
+            current = _current;
+            _dirty = false;
+        }
+
+        try
+        {
+            AppFiles.Write(_path, JsonSerializer.SerializeToUtf8Bytes(current, Json));
+            _fileIsKnown = true;
+        }
+        catch
+        {
+            lock (_gate) _dirty = true;
+            throw;
+        }
+    }
+
+    /// <summary>Settings that could only be read after the start replace the defaults, and what was changed since.</summary>
+    private SettingsChangedEventArgs TakeOver(AppSettings stored)
+    {
+        Serilog.Log.Warning("The settings in {Path} could only be read now. They apply from here on; what was changed since the start is not kept", _path);
+        lock (_gate)
+        {
+            var change = new SettingsChangedEventArgs(_current, stored);
+            _current = stored;
+            _dirty = false;
+            return change;
+        }
+    }
+
+    // Tried again until it works. One entry in the log has to do until then.
+    private void TryAgainLater(Exception ex, string problem)
+    {
+        if (!_fileFails) Serilog.Log.Error(ex, problem, _path);
+        _fileFails = true;
+        _saveTimer.Change(RetryDelay, Timeout.InfiniteTimeSpan);
     }
 
     public void Export(string path) => File.WriteAllText(path, JsonSerializer.Serialize(_current, Json));
@@ -89,6 +138,9 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
     public void Import(string path)
     {
         string json = File.ReadAllText(path);
+
+        // Settings that have not been read yet come first. Later they would take the place of the imported ones.
+        Flush();
         Update(current => (Parse(json, others: current) ?? throw new InvalidDataException("The file does not contain settings of this app.")) with
         {
             WindowWidth = current.WindowWidth,
@@ -102,37 +154,46 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
     {
         _saveTimer.Dispose();
         Flush();
+        if (_dirty) Serilog.Log.Error("The last changes to the settings could not be saved to {Path} and are lost", _path);
     }
 
     private AppSettings Load()
     {
-        string json;
-        try
+        for (int attempt = 1; ; attempt++)
         {
-            if (!File.Exists(_path)) return new AppSettings();
-            json = File.ReadAllText(_path);
+            try
+            {
+                return ReadFile() ?? new AppSettings();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 5)
+                {
+                    TryAgainLater(ex, "Settings could not be read from {Path}; the defaults apply until they can");
+                    return new AppSettings();
+                }
+                // Worth a short wait: how the first window looks depends on the settings.
+                Thread.Sleep(100);
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Serilog.Log.Error(ex, "Settings could not be read from {Path}; using defaults for this session", _path);
-            return new AppSettings();
-        }
+    }
 
-        if (Parse(json, others: new AppSettings()) is { } settings) return settings;
+    /// <summary>What is in the file; null if there is none, or none that makes sense. That one is set aside.</summary>
+    private AppSettings? ReadFile()
+    {
+        if (!File.Exists(_path)) return null;
 
-        // Keep what was there: the next save would otherwise overwrite the only copy.
-        try
+        AppSettings? settings = Parse(AppFiles.ReadText(_path), others: new AppSettings());
+        if (settings is null)
         {
+            // Keep what was there: the next save would otherwise overwrite the only copy.
             string backup = Path.ChangeExtension(_path, ".unreadable.json");
             File.Move(_path, backup, overwrite: true);
             UnreadableFileBackup = backup;
             Serilog.Log.Error("The settings in {Path} are damaged; the file was set aside as {Backup}", _path, backup);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Serilog.Log.Error(ex, "The unreadable settings file {Path} could not be set aside", _path);
-        }
-        return new AppSettings();
+        _fileIsKnown = true;
+        return settings;
     }
 
     /// <summary>Null when the text is not a settings file: no JSON object, wrong value types, or none of the known settings in it.</summary>

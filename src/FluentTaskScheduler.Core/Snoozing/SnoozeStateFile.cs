@@ -72,17 +72,6 @@ internal sealed class SnoozeStateFile
         AppFiles.Write(_path, JsonSerializer.SerializeToUtf8Bytes(content, Json));
     }
 
-    /// <summary>
-    /// Reads a file while leaving it free for everything: a second process that looks at a file
-    /// must not make its owner's replacing of that file fail.
-    /// </summary>
-    public static string ReadText(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
     private ReadResult Read(out SnoozeFileContent? content)
     {
         content = null;
@@ -90,7 +79,7 @@ internal sealed class SnoozeStateFile
 
         try
         {
-            content = Parse(ReadText(_path));
+            content = Parse(AppFiles.ReadText(_path));
             if (content is not null) return ReadResult.Content;
 
             Log.Error("The snooze state in {Path} is damaged", _path);

@@ -77,6 +77,17 @@ internal static class AppFiles
     }
 
     /// <summary>
+    /// Reads a file while leaving it free for everything: a second process that looks at a file
+    /// must not make its owner's replacing of that file fail.
+    /// </summary>
+    public static string ReadText(string file)
+    {
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>
     /// Writes a file in one step: whoever reads it finds either all of what was there before or all
     /// of the new content, also after a power cut.
     /// </summary>

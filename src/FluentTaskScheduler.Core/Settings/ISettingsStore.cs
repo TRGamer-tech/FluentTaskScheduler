@@ -5,7 +5,11 @@ public interface ISettingsStore
 {
     AppSettings Current { get; }
 
-    /// <summary>Raised after <see cref="Current"/> changed, on the thread that made the change.</summary>
+    /// <summary>
+    /// Raised after <see cref="Current"/> changed, on the thread that made the change. That can also
+    /// be a thread of the store's own: settings that could not be read at the start apply as soon as
+    /// they can be.
+    /// </summary>
     event EventHandler<SettingsChangedEventArgs>? Changed;
 
     /// <summary>

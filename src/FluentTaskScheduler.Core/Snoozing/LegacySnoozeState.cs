@@ -123,7 +123,7 @@ internal sealed class LegacySnoozeState
         if (!File.Exists(path)) return null;
         try
         {
-            string text = SnoozeStateFile.ReadText(path);
+            string text = AppFiles.ReadText(path);
             // Without the old fields there is nothing to take over, which is so at every start but the first.
             if (!ownFile && !text.Contains(nameof(OldSettings.IsSnoozed), StringComparison.Ordinal) && !text.Contains(nameof(OldSettings.SnoozeDisabledTaskPaths), StringComparison.Ordinal)) return null;
 
