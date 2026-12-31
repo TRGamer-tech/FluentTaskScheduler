@@ -146,6 +146,44 @@ public sealed class TaskTests : IDisposable
     }
 
     /// <summary>
+    /// Arguments can go over several lines, as in a task made with PowerShell that has a script in
+    /// them. A text box for one line takes the first and hands back no more than that, once a key
+    /// is typed into it. Enter begins no further line: it saves the task, as in the other boxes.
+    /// </summary>
+    [Fact]
+    public void ArgumentsOfSeveralLines_AllStay_WhenSomethingIsTypedAfterTheLast_AndEnterSavesThem()
+    {
+        const string lines = "-NoProfile -Command Write-Output 1\nWrite-Output 2\nWrite-Output 3";
+        _windows.Create("Several lines", SystemTaskXml
+            .Replace("<Command>robocopy<", "<Command>powershell.exe<", StringComparison.Ordinal)
+            .Replace(@"C:\a D:\b /MIR", lines, StringComparison.Ordinal));
+        using var app = AppSession.Launch("arguments");
+        app.SearchTask("Several lines");
+        OpenEditor(app, "Several lines");
+        var arguments = app.Require("EditorArguments").AsTextBox();
+
+        // A single key, so that one that did not arrive can be pressed again.
+        bool typed = false;
+        for (int attempt = 0; attempt < 3 && !typed; attempt++)
+        {
+            arguments.WaitForTheForeground();
+            arguments.Focus();
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.END);
+            Keyboard.Type(VirtualKeyShort.KEY_0);
+            typed = AppSession.Eventually(() => arguments.Text.EndsWith('0'), seconds: 3);
+        }
+        app.Snapshot("typed");
+        Assert.True(typed, $"Typing at the end left the arguments as \"{arguments.Text}\".");
+        arguments.WaitForTheForeground();
+        Keyboard.Type(VirtualKeyShort.ENTER);
+
+        string? saved = null;
+        bool allStayed = AppSession.Eventually(() =>
+            (saved = _windows.Value("Several lines", "Actions", "Exec", "Arguments")?.ReplaceLineEndings("\n")) == lines + "0");
+        Assert.True(allStayed, $"The task now has the arguments \"{saved}\". " + ProblemsShown(app));
+    }
+
+    /// <summary>
     /// What other programs do to tasks shows up without pressing Refresh. The app learns of it
     /// from the history Windows records, which the test switches on for its duration.
     /// </summary>
