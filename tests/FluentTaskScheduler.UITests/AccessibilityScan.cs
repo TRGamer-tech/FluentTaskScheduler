@@ -120,13 +120,67 @@ internal static class AccessibilityScan
         {
             WaitUntilStill(scroll);
 
-            // What is cut off at the edge of one screenful is found again, whole, in the next.
-            foreach (AccessibilityViolation violation in app.Scan(part, $"{name}-{screenful}")) found.TryAdd(violation.Key, violation);
+            foreach (AccessibilityViolation violation in app.ScanScreenful(part, $"{name}-{screenful}", scrollerId, scroll)) found.TryAdd(violation.Key, violation);
 
             if (!scroll.VerticallyScrollable.Value || scroll.VerticalScrollPercent.Value >= 99.9) return found.Values.ToList();
             if (screenful == MostScreenfuls) throw new InvalidOperationException($"'{scrollerId}' has not come to its end after {MostScreenfuls} screenfuls.");
             scroll.Scroll(ScrollAmount.NoAmount, ScrollAmount.LargeIncrement);
         }
+    }
+
+    /// <summary>
+    /// Scans one screenful. An element across the edge of what the scroller shows has only the place
+    /// of the part that shows, on this screenful and on the next, and three pixels of a bullet look to
+    /// the rules like an element that is too small. So what is found on such an element is no verdict
+    /// yet: the scroller moves on by a quarter of its height, the element is whole, and what a scan
+    /// finds then counts.
+    /// </summary>
+    private static List<AccessibilityViolation> ScanScreenful(this AppSession app, WindowPart part, string name, string scrollerId, IScrollPattern scroll)
+    {
+        List<AccessibilityViolation> found = app.Scan(part, name);
+        if (found.Count == 0 || !scroll.VerticallyScrollable.Value) return found;
+
+        Rectangle view = app.Require(scrollerId).BoundingRectangle;
+        double here = scroll.VerticalScrollPercent.Value;
+        ScrollEdge EdgeOf(AccessibilityViolation violation, double percent) =>
+            violation.IsInside(scrollerId) && violation.Place is { } place ? EdgeAcross(place, view, percent) : ScrollEdge.None;
+
+        List<AccessibilityViolation> counted = found.Where(violation => EdgeOf(violation, here) == ScrollEdge.None).ToList();
+        foreach (IGrouping<ScrollEdge, AccessibilityViolation> cutOff in found.Except(counted).GroupBy(violation => EdgeOf(violation, here)).ToList())
+        {
+            // The scroll percentage is one of the way there is to go: all of the content but one screenful.
+            double seen = scroll.VerticalViewSize.Value;
+            double quarter = 25 * seen / (100 - seen);
+            double there = Math.Clamp(cutOff.Key == ScrollEdge.Top ? here - quarter : here + quarter, 0, 100);
+            scroll.SetScrollPercent(ScrollPatternConstants.NoScroll, there);
+            WaitUntilStill(scroll);
+
+            // Other elements are across the edge now, and those are not judged here. One of the first
+            // that still is does not fit in the view at all, so what was found on it stands.
+            List<AccessibilityViolation> now = app.Scan(part, $"{name}-{cutOff.Key.ToString().ToLowerInvariant()}");
+            double arrived = scroll.VerticalScrollPercent.Value;
+            HashSet<string> before = cutOff.Select(violation => violation.Key).ToHashSet();
+            List<AccessibilityViolation> confirmed = now.Where(violation => before.Contains(violation.Key) || EdgeOf(violation, arrived) == ScrollEdge.None).ToList();
+            counted.AddRange(confirmed);
+            foreach (AccessibilityViolation gone in cutOff.Where(violation => confirmed.All(other => other.Key != violation.Key)))
+                app.Log($"Only cut off at the {cutOff.Key.ToString().ToLowerInvariant()} edge of the view, so not counted: {gone}");
+
+            scroll.SetScrollPercent(ScrollPatternConstants.NoScroll, here);
+            WaitUntilStill(scroll);
+        }
+        return counted;
+    }
+
+    /// <summary>
+    /// The edge of <paramref name="view"/> that cuts off an element of which <paramref name="place"/> shows,
+    /// given how far the view is scrolled. Nothing is cut off at the top of the content or at its end.
+    /// </summary>
+    internal static ScrollEdge EdgeAcross(Rectangle place, Rectangle view, double scrollPercent)
+    {
+        // Places are rounded to whole pixels, so an edge can be one off.
+        if (place.Top <= view.Top + 1 && scrollPercent > 0.1) return ScrollEdge.Top;
+        if (place.Bottom >= view.Bottom - 1 && scrollPercent < 99.9) return ScrollEdge.Bottom;
+        return ScrollEdge.None;
     }
 
     /// <summary>
@@ -163,4 +217,12 @@ internal static class AccessibilityScan
         string knownIssue = violation.FrameworkIssue is { } link ? $" A known shortcoming of the UI framework: {link}" : "";
         return $"{violation.Rule}: {violation.Description} How to fix: {violation.HowToFix.ReplaceLineEndings(" ")}{knownIssue}";
     }
+}
+
+/// <summary>Where a view that scrolls vertically cuts an element off.</summary>
+internal enum ScrollEdge
+{
+    None,
+    Top,
+    Bottom
 }

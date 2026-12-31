@@ -68,11 +68,21 @@ public static class AutomationExtensions
         Keyboard.Type(VirtualKeyShort.ENTER);
     }
 
-    /// <summary>Types <paramref name="text"/> into a text box, in place of what it holds.</summary>
+    /// <summary>
+    /// Types <paramref name="text"/> into a text box, in place of what it holds. A search box has
+    /// its text box inside, and only that one can be emptied.
+    /// </summary>
     public static void TypeText(this AutomationElement box, string text)
     {
-        box.WaitForTheForeground();
-        box.AsTextBox().Enter(text);
+        AutomationElement textBox = AppSession.Walk(box).FirstOrDefault(element => element.Is(ControlType.Edit)) ?? box;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            box.WaitForTheForeground();
+            textBox.AsTextBox().Enter(text);
+
+            // A menu that is just closing can swallow the first keys, and a test would then look for something else.
+            if (Retry.WhileFalse(() => textBox.AsTextBox().Text == text, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100), ignoreException: true).Success) return;
+        }
     }
 
     /// <summary>

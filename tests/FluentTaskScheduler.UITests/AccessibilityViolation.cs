@@ -1,3 +1,6 @@
+using System.Drawing;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Axe.Windows.Automation;
 using Axe.Windows.Core.Enums;
 
@@ -53,6 +56,21 @@ internal sealed class AccessibilityViolation
 
     /// <summary>Where the element is on the screen, as "[l=...,t=...,r=...,b=...]"; empty for an element without a place.</summary>
     public string BoundingRectangle => Value(_path[0], "BoundingRectangle");
+
+    /// <summary>The same place as numbers, or null for an element without one.</summary>
+    public Rectangle? Place => PlaceIn(BoundingRectangle);
+
+    /// <summary>Reads a place the way Axe.Windows writes it, "[l=206,t=96,r=212,b=99]".</summary>
+    internal static Rectangle? PlaceIn(string boundingRectangle)
+    {
+        Match match = Regex.Match(boundingRectangle, @"^\[l=(-?\d+),t=(-?\d+),r=(-?\d+),b=(-?\d+)\]$");
+        if (!match.Success) return null;
+        int Side(int group) => int.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
+        return Rectangle.FromLTRB(Side(1), Side(2), Side(3), Side(4));
+    }
+
+    /// <summary>Whether the element is somewhere inside the one with this automation id.</summary>
+    public bool IsInside(string automationId) => _path.Skip(1).Any(element => Value(element, "AutomationId") == automationId);
 
     /// <summary>The UI Automation class names of the element and of what is above it, the element's first.</summary>
     public IEnumerable<string> ClassNames => _path.Select(element => Value(element, "ClassName"));
