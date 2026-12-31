@@ -17,11 +17,11 @@ internal static class TaskRegistration
     /// The user ID and logon type that register a definition under the principal it already has,
     /// including logon types the editor has no notion of.
     /// </summary>
-    public static (string? UserId, TaskLogonType LogonType) Keeping(TaskPrincipal principal) => principal.LogonType switch
+    /// <param name="account">What <see cref="TaskAccounts.Of"/> says for the definition. It may have had to ask a domain, so it is not asked twice.</param>
+    public static (string? UserId, TaskLogonType LogonType) Keeping(TaskPrincipal principal, TaskAccount account) => principal.LogonType switch
     {
-        TaskLogonType.Group => (principal.GroupId, TaskLogonType.Group),
-        TaskLogonType.ServiceAccount => (TaskAccounts.ToRegistration(TaskAccounts.FromPrincipal(principal)).UserId, TaskLogonType.ServiceAccount),
-        var logonType => (principal.UserId, logonType)
+        TaskLogonType.ServiceAccount => (TaskAccounts.ToRegistration(account).UserId, TaskLogonType.ServiceAccount),
+        var logonType => (TaskAccounts.NameOf(account, principal), logonType)
     };
 
     /// <summary>

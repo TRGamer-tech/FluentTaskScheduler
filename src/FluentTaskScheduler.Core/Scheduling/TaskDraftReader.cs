@@ -26,7 +26,7 @@ internal static class TaskDraftReader
             Enabled = settings.Enabled,
             Hidden = settings.Hidden,
 
-            Account = TaskAccounts.FromPrincipal(principal),
+            Account = TaskAccounts.Of(definition),
             HighestPrivileges = principal.RunLevel == TaskRunLevel.Highest,
             StoresPassword = TaskRegistration.StoresPassword(principal.LogonType),
 

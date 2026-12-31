@@ -138,7 +138,7 @@ public sealed class TaskStore : ITaskStore
         }
         else
         {
-            (userId, logonType) = TaskRegistration.Keeping(definition.Principal);
+            (userId, logonType) = TaskRegistration.Keeping(definition.Principal, baseline.Account);
         }
 
         TaskFolder folder = original?.Folder ?? TaskPaths.GetOrCreateFolder(service, folderPath);
@@ -281,7 +281,7 @@ public sealed class TaskStore : ITaskStore
         }
         else
         {
-            (userId, logonType) = TaskRegistration.Keeping(principal);
+            (userId, logonType) = TaskRegistration.Keeping(principal, TaskAccounts.Of(definition));
         }
 
         var folder = TaskPaths.GetOrCreateFolder(service, options.FolderPath);

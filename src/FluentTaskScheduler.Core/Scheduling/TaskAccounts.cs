@@ -1,4 +1,5 @@
 using System.Security.Principal;
+using System.Xml.Linq;
 using Microsoft.Win32.TaskScheduler;
 
 namespace FluentTaskScheduler.Scheduling;
@@ -6,6 +7,9 @@ namespace FluentTaskScheduler.Scheduling;
 /// <summary>Translates between Task Scheduler principals and the <see cref="TaskAccount"/> the editor shows.</summary>
 internal static class TaskAccounts
 {
+    /// <summary>How long Windows may take to name an account. It asks the account's domain, which can be out of reach.</summary>
+    private static readonly TimeSpan LookupTime = TimeSpan.FromSeconds(3);
+
     /// <summary>The user running this app, as DOMAIN\name.</summary>
     public static string CurrentUserName
     {
@@ -16,14 +20,51 @@ internal static class TaskAccounts
         }
     }
 
-    public static TaskAccount FromPrincipal(TaskPrincipal principal)
+    /// <summary>The account a task runs as.</summary>
+    public static TaskAccount Of(TaskDefinition definition)
     {
-        if (principal.LogonType == TaskLogonType.Group || !string.IsNullOrEmpty(principal.GroupId))
-            return new TaskAccount(TaskAccountKind.Group, DisplayName(principal.GroupId ?? ""));
-
-        string id = principal.UserId ?? "";
-        return Classify(id, principal.LogonType);
+        TaskPrincipal principal = definition.Principal;
+        string id = IdOf(definition) ?? "";
+        return principal.LogonType == TaskLogonType.Group || !string.IsNullOrEmpty(principal.GroupId)
+            ? new TaskAccount(TaskAccountKind.Group, DisplayName(id))
+            : Classify(id, principal.LogonType);
     }
+
+    /// <summary>The name to register a task under again for <paramref name="account"/>, which <see cref="Of"/> found it to run as.</summary>
+    public static string? NameOf(TaskAccount account, TaskPrincipal principal) => account.Kind switch
+    {
+        TaskAccountKind.CurrentUser => CurrentUserName,
+        TaskAccountKind.User or TaskAccountKind.Group when !IsSid(account.Name) => account.Name,
+        // Windows has no name for the SID, or not right now: the domain may be out of reach.
+        _ => NameInPrincipal(principal)
+    };
+
+    /// <summary>
+    /// The user or group of a task as its definition stores it: a SID, or in tasks from older versions
+    /// of Windows a name with its domain. The principal leaves the domain out, and Windows takes a
+    /// name without one for a local account first: "CORP\Administrator" would become "PC\Administrator".
+    /// </summary>
+    private static string? IdOf(TaskDefinition definition)
+    {
+        try
+        {
+            if (StoredId(definition.XmlText) is { } stored) return stored;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "The account of a task could not be read from its XML");
+        }
+        return NameInPrincipal(definition.Principal);
+    }
+
+    /// <summary>The content of the user or group element in the XML of a task; null if it names nobody.</summary>
+    internal static string? StoredId(string taskXml) =>
+        XElement.Parse(taskXml).Elements().Where(element => element.Name.LocalName == "Principals")
+            .Elements().Elements().FirstOrDefault(element => element.Name.LocalName is "UserId" or "GroupId")
+            ?.Value.Trim() is { Length: > 0 } id ? id : null;
+
+    private static string? NameInPrincipal(TaskPrincipal principal) =>
+        string.IsNullOrEmpty(principal.GroupId) ? principal.UserId : principal.GroupId;
 
     /// <summary>Works out which account a principal's user ID (a SID or an account name) stands for.</summary>
     internal static TaskAccount Classify(string userId, TaskLogonType logonType)
@@ -77,11 +118,13 @@ internal static class TaskAccounts
         catch (Exception ex) when (ex is IdentityNotMappedException or SystemException) { return false; }
     }
 
+    private static bool IsSid(string account) => account.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase);
+
     private static SecurityIdentifier? TryGetSid(string account)
     {
         try
         {
-            return account.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase)
+            return IsSid(account)
                 ? new SecurityIdentifier(account)
                 : (SecurityIdentifier)new NTAccount(account).Translate(typeof(SecurityIdentifier));
         }
@@ -93,10 +136,16 @@ internal static class TaskAccounts
     }
 
     /// <summary>Shows a SID as DOMAIN\name where Windows can resolve it; anything else is returned unchanged.</summary>
-    internal static string DisplayName(string account)
+    internal static string DisplayName(string account) => IsSid(account) ? Translate(account) ?? account : account;
+
+    /// <summary>The name Windows has for a SID, as DOMAIN\name; null if it has none, or does not come up with it in time.</summary>
+    private static string? Translate(string sid)
     {
-        if (!account.StartsWith("S-1-", StringComparison.OrdinalIgnoreCase)) return account;
-        try { return new SecurityIdentifier(account).Translate(typeof(NTAccount)).Value; }
-        catch (Exception ex) when (ex is IdentityNotMappedException or ArgumentException or SystemException) { return account; }
+        var lookup = System.Threading.Tasks.Task.Run(() =>
+        {
+            try { return new SecurityIdentifier(sid).Translate(typeof(NTAccount)).Value; }
+            catch (Exception ex) when (ex is IdentityNotMappedException or ArgumentException or SystemException) { return null; }
+        });
+        return lookup.Wait(LookupTime) ? lookup.Result : null;
     }
 }

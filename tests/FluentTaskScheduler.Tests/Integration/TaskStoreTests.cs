@@ -262,6 +262,19 @@ public class TaskStoreTests
     }
 
     [SkippableFact]
+    public void ATaskIsRegisteredAgain_ForItsAccountWithTheDomain()
+    {
+        // Without it, Windows takes the name for that of a local account first.
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        var task = sandbox.Folder.RegisterTaskDefinition("Mine", SampleTasks.Simple(sandbox.Service), TaskCreation.CreateOrUpdate, TaskAccounts.CurrentUserName, null, TaskLogonType.InteractiveToken);
+        TaskDefinition definition = task.Definition;
+        _out.WriteLine($"The principal says {definition.Principal.UserId}, the XML {TaskAccounts.StoredId(task.Xml)}.");
+
+        Assert.Equal((TaskAccounts.CurrentUserName, TaskLogonType.InteractiveToken), TaskRegistration.Keeping(definition.Principal, TaskAccounts.Of(definition)));
+    }
+
+    [SkippableFact]
     public void ChangingTheAccount_ReRegistersTheTaskForIt()
     {
         Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
@@ -431,6 +444,7 @@ public class TaskStoreTests
             var draft = _store.Load(task.Path);
             Assert.True(draft.StoresPassword);
             Assert.Equal(TaskAccountKind.User, draft.Account.Kind);
+            Assert.Equal($@"{Environment.MachineName}\{user}", draft.Account.Name, ignoreCase: true);
 
             Assert.Throws<TaskAccountException>(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path));
             Assert.Throws<TaskAccountException>(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path, "not the password"));

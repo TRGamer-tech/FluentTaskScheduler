@@ -234,7 +234,7 @@ public sealed class TaskFolders : ITaskFolders
     private static void Copy(Microsoft.Win32.TaskScheduler.Task task, TaskFolder target)
     {
         TaskDefinition definition = task.Definition;
-        var (userId, logonType) = TaskRegistration.Keeping(definition.Principal);
+        var (userId, logonType) = TaskRegistration.Keeping(definition.Principal, TaskAccounts.Of(definition));
         TaskRegistration.Register(target, task.Name, definition, userId, password: null, logonType, TaskCreation.Create);
     }
 
