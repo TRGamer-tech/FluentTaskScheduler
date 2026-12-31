@@ -16,7 +16,6 @@ public sealed partial class TasksPage : Page
     private readonly IDialogService _dialogs;
     private readonly FoldersViewModel _folders;
     private readonly TaskDetailsFactory _details;
-    private bool _loaded;
     private bool _dialogOpen;
     private TaskRow? _menuRow;
 
@@ -28,12 +27,10 @@ public sealed partial class TasksPage : Page
         _details = details;
         _dialogs = dialogs;
         InitializeComponent();
-        Loaded += async (_, _) =>
-        {
-            if (_loaded) return;
-            _loaded = true;
-            await ViewModel.ReloadAsync();
-        };
+
+        // Not only once the page is on screen: Task Scheduler takes its time to list the tasks, and
+        // can do so while the window is still being built.
+        _ = ViewModel.ReloadAsync();
     }
 
     public TasksViewModel ViewModel { get; }
