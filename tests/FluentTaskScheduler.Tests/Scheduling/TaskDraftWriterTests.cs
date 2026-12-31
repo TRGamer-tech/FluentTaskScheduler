@@ -31,6 +31,16 @@ public class TaskDraftWriterTests
         Assert.Equal(last, trigger.RunOnLastWeekOfMonth);
     }
 
+    [Fact]
+    public void ARepetitionTakenOff_LeavesNothingBehind()
+    {
+        var trigger = new DailyTrigger { StartBoundary = Start, Repetition = new RepetitionPattern(TimeSpan.FromMinutes(15), TimeSpan.FromHours(2), stopAtDurationEnd: true) };
+
+        Change(trigger, draft => draft with { RepetitionInterval = TimeSpan.Zero });
+
+        Assert.False(trigger.Repetition.IsSet());
+    }
+
     [Theory]
     [InlineData(15, true)]
     [InlineData(0, false)]

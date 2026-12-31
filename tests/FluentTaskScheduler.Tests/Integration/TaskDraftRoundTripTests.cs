@@ -90,6 +90,7 @@ public class TaskDraftRoundTripTests
         yield return Case("hard terminate", d => d with { AllowHardTerminate = !d.AllowHardTerminate }, "/Task/Settings/AllowHardTerminate");
         yield return Case("restart count", d => d with { RestartCount = 9 }, "/Task/Settings/RestartOnFailure");
         yield return Case("restart off", d => d with { RestartCount = 0 }, "/Task/Settings/RestartOnFailure");
+        yield return Case("repetition off", d => d with { Triggers = [d.Triggers[0] with { RepetitionInterval = TimeSpan.Zero }, .. d.Triggers.Skip(1)] }, "/Task/Triggers/CalendarTrigger[0]/Repetition");
     }
 
     [SkippableTheory]

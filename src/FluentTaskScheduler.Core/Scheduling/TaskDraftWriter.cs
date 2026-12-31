@@ -231,8 +231,12 @@ internal static class TaskDraftWriter
 
     private static void SetRepetition(Trigger trigger, TriggerDraft draft)
     {
+        bool repeats = draft.RepetitionInterval > TimeSpan.Zero;
         trigger.Repetition.Interval = draft.RepetitionInterval;
-        trigger.Repetition.Duration = draft.RepetitionInterval > TimeSpan.Zero ? draft.RepetitionDuration : TimeSpan.Zero;
+        trigger.Repetition.Duration = repeats ? draft.RepetitionDuration : TimeSpan.Zero;
+
+        // The editor does not show this one, and a task may only have it together with an interval.
+        if (!repeats) trigger.Repetition.StopAtDurationEnd = false;
     }
 
 
