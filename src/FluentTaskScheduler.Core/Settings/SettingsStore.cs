@@ -19,6 +19,10 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
 
     private readonly string _path;
     private readonly object _gate = new();
+
+    // Held while the file is written. A change only waits for _gate, and so never for the disk.
+    private readonly object _file = new();
+
     private readonly ITimer _saveTimer;
     private volatile AppSettings _current;
     private bool _dirty;
@@ -57,17 +61,24 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
 
     public void Flush()
     {
-        lock (_gate)
+        lock (_file)
         {
-            if (!_dirty) return;
+            AppSettings current;
+            lock (_gate)
+            {
+                if (!_dirty) return;
+                current = _current;
+                _dirty = false;
+            }
+
             try
             {
-                WriteWhole(_path, JsonSerializer.Serialize(_current, Json));
-                _dirty = false;
+                AppFiles.Write(_path, JsonSerializer.SerializeToUtf8Bytes(current, Json));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Stays dirty: the next change or the next Flush tries again.
+                // Dirty again: the next change or the next Flush tries once more.
+                lock (_gate) _dirty = true;
                 Serilog.Log.Error(ex, "Settings could not be saved to {Path}", _path);
             }
         }
@@ -139,13 +150,5 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
         {
             return null;
         }
-    }
-
-    private static void WriteWhole(string path, string content)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temp = path + ".tmp";
-        File.WriteAllText(temp, content);
-        File.Move(temp, path, overwrite: true);
     }
 }

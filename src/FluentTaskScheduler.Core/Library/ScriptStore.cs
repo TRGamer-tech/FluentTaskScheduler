@@ -248,13 +248,7 @@ public sealed class ScriptStore
             .Select(entry => entry with { Name = entry.Name ?? "", Description = entry.Description ?? "" })
             .ToList();
 
-    private void WriteList(List<Entry> entries)
-    {
-        Directory.CreateDirectory(_folder);
-        string temp = _listFile + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(entries, Json));
-        File.Move(temp, _listFile, overwrite: true);
-    }
+    private void WriteList(List<Entry> entries) => AppFiles.Write(_listFile, JsonSerializer.SerializeToUtf8Bytes(entries, Json));
 
     /// <summary>
     /// Version 1.9 kept its list one folder up and without ids, and a script written in its

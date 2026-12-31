@@ -76,6 +76,24 @@ internal static class AppFiles
         return Files.Any(file => Is(file, name)) ? AppFileKind.File : null;
     }
 
+    /// <summary>
+    /// Writes a file in one step: whoever reads it finds either all of what was there before or all
+    /// of the new content, also after a power cut.
+    /// </summary>
+    public static void Write(string file, ReadOnlySpan<byte> content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        string temp = file + ".tmp";
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(content);
+            // On the disk before it takes the place of the old file: after a power cut the file is
+            // either the old or the new one, not an empty one.
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temp, file, overwrite: true);
+    }
+
     /// <summary>Deletes a file, also a read-only one, which Windows does not delete as it is.</summary>
     public static void Delete(string file)
     {

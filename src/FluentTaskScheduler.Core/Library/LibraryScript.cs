@@ -46,9 +46,6 @@ internal static class ScriptFile
     /// </summary>
     public static void Write(string path, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temp = path + ".tmp";
-        File.WriteAllText(temp, text.ReplaceLineEndings("\r\n"), Utf8WithByteOrderMark);
-        File.Move(temp, path, overwrite: true);
+        AppFiles.Write(path, [.. Utf8WithByteOrderMark.GetPreamble(), .. Utf8WithByteOrderMark.GetBytes(text.ReplaceLineEndings("\r\n"))]);
     }
 }

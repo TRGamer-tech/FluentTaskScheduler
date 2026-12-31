@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentTaskScheduler.Localization;
@@ -70,16 +69,7 @@ internal sealed class SnoozeStateFile
         // The message is shown to the user as the reason a snooze did not start.
         if (_holdsUnreadableState) throw new IOException(Loc.Format("Snooze.Error.RecordUnreadable", _path));
 
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        string temp = _path + ".tmp";
-        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(content, Json)));
-            // On the disk before it takes the place of the old file: after a power cut the file is
-            // either the old or the new one, not an empty one.
-            stream.Flush(flushToDisk: true);
-        }
-        File.Move(temp, _path, overwrite: true);
+        AppFiles.Write(_path, JsonSerializer.SerializeToUtf8Bytes(content, Json));
     }
 
     /// <summary>
