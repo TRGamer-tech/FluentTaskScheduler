@@ -117,6 +117,7 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
             string backup = Path.ChangeExtension(_path, ".unreadable.json");
             File.Move(_path, backup, overwrite: true);
             UnreadableFileBackup = backup;
+            Serilog.Log.Error("The settings in {Path} are damaged; the file was set aside as {Backup}", _path, backup);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -138,7 +139,8 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
 
             return document.RootElement.Deserialize<AppSettings>(Json)?.Normalized();
         }
-        catch (JsonException)
+        // The second one: a name with half a character in it, which only shows when the name is asked for.
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return null;
         }

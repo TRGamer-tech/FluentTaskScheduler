@@ -124,9 +124,12 @@ public sealed class SettingsStoreTests : IDisposable
     [InlineData("[1, 2, 3]")]
     [InlineData("{ \"Theme\": \"Purple\" }")]
     [InlineData("{ \"WindowWidth\": \"wide\" }")]
+    [InlineData("{ \"\\ud800\": 1, \"Theme\": \"Dark\" }")] // a name with half a character in it
+    [InlineData("\0\0\0\0\0\0\0\0")] // what a power cut can leave
     public void AnUnreadableFile_IsSetAside_AndTheDefaultsApply(string content)
     {
         File.WriteAllText(_folder.Paths.SettingsFile, content);
+        using var log = new CapturedLog();
 
         using var store = NewStore();
 
@@ -134,6 +137,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.NotNull(store.UnreadableFileBackup);
         Assert.Equal(content, File.ReadAllText(store.UnreadableFileBackup));
         Assert.False(File.Exists(_folder.Paths.SettingsFile));
+        Assert.Contains(store.UnreadableFileBackup, Assert.Single(log.ErrorsAbout(_folder.Paths.SettingsFile))); // so that somebody finds the file again
     }
 
     [Fact]
@@ -202,6 +206,7 @@ public sealed class SettingsStoreTests : IDisposable
     [InlineData("[]")]
     [InlineData("not json")]
     [InlineData("{ \"ConfirmDelete\": \"maybe\" }")]
+    [InlineData("{ \"\\ud800\": 1, \"ConfirmDelete\": true }")] // a name with half a character in it
     public void ImportingAFileThatIsNotSettings_IsRefused_AndChangesNothing(string content)
     {
         string file = _folder.File("other.json");
