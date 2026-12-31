@@ -123,7 +123,11 @@ internal sealed class LegacySnoozeState
         if (!File.Exists(path)) return null;
         try
         {
-            T? content = JsonSerializer.Deserialize<T>(SnoozeStateFile.ReadText(path));
+            string text = SnoozeStateFile.ReadText(path);
+            // Without the old fields there is nothing to take over, which is so at every start but the first.
+            if (!ownFile && !text.Contains(nameof(OldSettings.IsSnoozed), StringComparison.Ordinal) && !text.Contains(nameof(OldSettings.SnoozeDisabledTaskPaths), StringComparison.Ordinal)) return null;
+
+            T? content = JsonSerializer.Deserialize<T>(text);
             if (ownFile) _filesTakenOver.Add(path);
             return content;
         }

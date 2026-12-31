@@ -134,13 +134,9 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
 
-            var known = typeof(AppSettings).GetProperties().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
-            if (!document.RootElement.EnumerateObject().Any(property => known.Contains(property.Name))) return null;
-
-            return document.RootElement.Deserialize<AppSettings>(Json)?.Normalized();
+            return SettingsReader.Read(document.RootElement)?.Normalized();
         }
-        // The second one: a name with half a character in it, which only shows when the name is asked for.
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        catch (JsonException)
         {
             return null;
         }

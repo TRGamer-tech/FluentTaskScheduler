@@ -118,6 +118,33 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(store.Current.ShowNotifications); // not in the file: default
     }
 
+    /// <summary>The file is read setting by setting: one that is forgotten there would be lost with every start.</summary>
+    [Fact]
+    public void EverySetting_ComesBackFromTheFile()
+    {
+        var changed = new AppSettings();
+        foreach (System.Reflection.PropertyInfo setting in typeof(AppSettings).GetProperties())
+        {
+            object? other = setting.GetValue(changed) switch
+            {
+                bool value => !value,
+                int value => value + 1,
+                string => @"\Something",
+                ValueList<string> => (ValueList<string>)["one", "two"],
+                Enum value => Enum.GetValues(value.GetType()).GetValue(1),
+                var value => throw new InvalidOperationException($"This test has no other value for {setting.Name}, which is {value}.")
+            };
+            setting.SetValue(changed, other);
+        }
+        using (var store = NewStore()) store.Update(_ => changed);
+
+        using var reopened = NewStore();
+
+        Assert.Equal(changed, reopened.Current);
+        foreach (System.Reflection.PropertyInfo setting in typeof(AppSettings).GetProperties())
+            Assert.NotEqual(setting.GetValue(new AppSettings()), setting.GetValue(reopened.Current));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{ \"Theme\": \"Dar")]
