@@ -209,7 +209,7 @@
                   SelectionMode="Extended" IsItemClickEnabled="True"
                   ItemsSource="{x:Bind ViewModel.Tasks}"
                   KeyboardAcceleratorPlacementMode="Hidden"
-                  ItemClick="TaskList_ItemClick" SelectionChanged="TaskList_SelectionChanged"
+                  ItemClick="TaskList_ItemClick" SelectionChanged="TaskList_SelectionChanged" ContextRequested="TaskList_ContextRequested"
                   AutomationProperties.Name="{x:Bind l:Loc.Get('Main.Header.ScheduledTasks')}">
             <ListView.KeyboardAccelerators>
                 <!-- Scoped to the list: Delete in the search box must not delete tasks. -->

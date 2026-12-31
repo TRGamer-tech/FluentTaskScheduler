@@ -150,6 +150,14 @@ public sealed partial class TasksPage : Page
         FillWithFolders(RowMoveMenu.Items, () => _menuRow);
     }
 
+    // The menu hangs on what a row shows, where the mouse finds it. The menu key asks the row itself, which is around that.
+    private void TaskList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (args.OriginalSource is not ListViewItem { ContentTemplateRoot: FrameworkElement row }) return;
+        args.Handled = true;
+        RowMenu.ShowAt(row);
+    }
+
     private void BatchMoveMenu_Opening(object? sender, object e) => FillWithFolders(BatchMoveMenu.Items, () => null);
 
     // The folders change while the app runs, so the menu is filled each time it opens.
