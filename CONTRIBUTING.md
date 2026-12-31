@@ -211,6 +211,8 @@ Scoop uses the **portable zips** (no installer required).
 
 The install script picks the x64 or the ARM64 installer itself, so it carries the hashes of both.
 
+`iconUrl` has to lead to a CDN. The reviewers turn down `raw.githubusercontent.com`, which is why 2.0.0 was never approved.
+
 **Submission steps:**
 
 1. Build the package and test it locally. Leave out the test on a computer where you use the app yourself: the package upgrades the installation it finds there, and the cleanup then uninstalls it.
