@@ -324,6 +324,35 @@ public class TaskDraftRoundTripTests
         Assert.Contains(after, line => line.Contains("/TimeTrigger/StartBoundary = 2032-03-04T05:06:00"));
     }
 
+    /// <summary>
+    /// Tasks of Windows itself start on a change of its state, a kind of trigger that can be neither
+    /// made nor copied. The triggers next to it can be changed, and new ones added, all the same.
+    /// </summary>
+    [SkippableFact]
+    public void NextToATriggerThatCannotBeCopied_OthersCanBeChangedAndAdded()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        string xml = sandbox.Folder.RegisterTaskDefinition("Simple", SampleTasks.Simple(sandbox.Service)).Xml;
+        xml = Regex.Replace(xml, "<Task version=\"[^\"]*\"", "<Task version=\"1.4\"")
+            .Replace("<Triggers>", "<Triggers><WnfStateChangeTrigger><StateName>7508BCA3291B950C</StateName></WnfStateChangeTrigger>", StringComparison.Ordinal);
+        string path = "";
+        Exception? refused = Record.Exception(() => path = new TaskStore().Import(xml, new TaskImportOptions(sandbox.FolderPath, "Custom")));
+        Skip.If(refused is not null, $"Windows does not let this account register such a trigger: {refused?.Message}");
+        var added = new TriggerDraft { Type = TriggerType.Once, Start = new DateTime(2032, 3, 4, 5, 6, 0) };
+
+        Edit(sandbox, sandbox.Service.GetTask(path), draft =>
+        {
+            Assert.Equal([TriggerType.Unsupported, TriggerType.Daily], draft.Triggers.Select(trigger => trigger.Type));
+            return draft with { Triggers = [draft.Triggers[0], draft.Triggers[1] with { DaysInterval = 3 }, added] };
+        });
+
+        var after = XmlDiff.Flatten(sandbox.Service.GetTask(path).Xml);
+        Assert.Contains("/Task/Triggers/WnfStateChangeTrigger/StateName = 7508BCA3291B950C", after);
+        Assert.Contains("/Task/Triggers/CalendarTrigger/ScheduleByDay/DaysInterval = 3", after);
+        Assert.Contains("/Task/Triggers/TimeTrigger/StartBoundary = 2032-03-04T05:06:00", after);
+    }
+
     [SkippableFact]
     public void ChangingAnAction_KeepsTheOtherAction()
     {

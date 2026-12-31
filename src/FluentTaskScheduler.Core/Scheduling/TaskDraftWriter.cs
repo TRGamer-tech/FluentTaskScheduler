@@ -80,17 +80,21 @@ internal static class TaskDraftWriter
         var before = baseline?.Triggers ?? Array.Empty<TriggerDraft>();
         var triggers = definition.Triggers;
 
-        // The usual edit leaves the list as it is and changes a trigger or two: do that in place.
-        bool sameList = drafts.Count == triggers.Count
-            && drafts.Select((d, i) => d.SourceIndex == i && SameKind(d, before[i])).All(same => same);
-        if (sameList)
+        // The usual edit leaves the triggers where they are, changes one or two and adds new ones
+        // after them: do that in place. For a task with a trigger that the library cannot copy, such
+        // as one for a state change inside Windows, there is no other way.
+        int existing = triggers.Count;
+        bool keepTheirPlaces = drafts.Count >= existing
+            && drafts.Take(existing).Select((d, i) => d.SourceIndex == i && SameKind(d, before[i])).All(same => same);
+        if (keepTheirPlaces)
         {
-            for (int i = 0; i < drafts.Count; i++)
+            for (int i = 0; i < existing; i++)
                 if (drafts[i] != before[i]) Configure(triggers[i], drafts[i], before[i]);
+            foreach (var added in drafts.Skip(existing)) triggers.Add(Create(added, draft.Account));
             return;
         }
 
-        // Triggers were added, removed, reordered or changed type: rebuild the list, carrying the
+        // Triggers were removed, reordered or changed type: rebuild the list, carrying the
         // originals over as copies so everything about them the editor does not show survives.
         var rebuilt = new List<Trigger>(drafts.Count);
         foreach (var item in drafts)
