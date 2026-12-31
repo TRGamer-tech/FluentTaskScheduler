@@ -31,6 +31,10 @@ internal static class TaskRowReader
             row.CompletionActions = metadata.CompletionActions;
             row.Author = definition.RegistrationInfo.Author ?? "";
             row.IsHidden = definition.Settings.Hidden;
+
+            // Task Scheduler counts triggers that are switched off as well. Without one that is on, the
+            // run it names is not going to happen.
+            if (row.NextRunTime is not null && AllSchedulesAreOff(definition.Triggers)) row.NextRunTime = null;
         }
         catch (Exception ex)
         {
@@ -38,6 +42,13 @@ internal static class TaskRowReader
             row.LoadError = ex.Message;
         }
         return row;
+    }
+
+    /// <summary>Whether a task has triggers that go by the clock, and every one of them is switched off.</summary>
+    internal static bool AllSchedulesAreOff(IEnumerable<Trigger> triggers)
+    {
+        List<Trigger> schedules = triggers.Where(trigger => trigger is ICalendarTrigger || trigger.Repetition.IsSet()).ToList();
+        return schedules.Count > 0 && schedules.All(trigger => !trigger.Enabled);
     }
 
     public static TaskRowState ToRowState(TaskState state) => state switch

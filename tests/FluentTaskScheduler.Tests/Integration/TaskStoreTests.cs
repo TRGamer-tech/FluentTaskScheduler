@@ -359,6 +359,28 @@ public class TaskStoreTests
         Assert.NotNull(_store.GetTask(path)?.NextRunTime);
     }
 
+    /// <summary>Task Scheduler itself goes on naming the run of a trigger that is switched off.</summary>
+    [SkippableFact]
+    public void ATaskWhoseScheduleIsSwitchedOff_HasNoNextRun_AlthoughItIsEnabled()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        TaskDefinition definition = SampleTasks.Simple(sandbox.Service);
+        definition.Triggers.Clear();
+        definition.Triggers.Add(new DailyTrigger { StartBoundary = new DateTime(2031, 1, 1, 8, 0, 0), Enabled = false });
+        definition.Triggers.Add(new LogonTrigger());
+        sandbox.Folder.RegisterTaskDefinition("Switched off", definition);
+        definition.Triggers.Add(new WeeklyTrigger { StartBoundary = new DateTime(2031, 1, 1, 9, 0, 0) });
+        sandbox.Folder.RegisterTaskDefinition("One left", definition);
+
+        TaskRow? switchedOff = _store.GetTask(sandbox.PathOf("Switched off")), oneLeft = _store.GetTask(sandbox.PathOf("One left"));
+
+        Assert.True(switchedOff?.IsEnabled);
+        Assert.Null(switchedOff?.NextRunTime);
+        Assert.Null(switchedOff?.LoadError);
+        Assert.NotNull(oneLeft?.NextRunTime);
+    }
+
     [SkippableFact]
     public void ATaskDisabledWhileItRuns_IsReadAsDisabled()
     {
