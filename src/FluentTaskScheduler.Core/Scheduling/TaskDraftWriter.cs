@@ -137,7 +137,7 @@ internal static class TaskDraftWriter
     }
 
     /// <summary>Writes the properties of <paramref name="draft"/> that differ from <paramref name="before"/> (all of them for a new trigger).</summary>
-    private static void Configure(Trigger trigger, TriggerDraft draft, TriggerDraft? before)
+    internal static void Configure(Trigger trigger, TriggerDraft draft, TriggerDraft? before)
     {
         if (draft.Enabled != before?.Enabled) trigger.Enabled = draft.Enabled;
         if (draft.Start != before?.Start || draft.End != before?.End)
@@ -181,7 +181,12 @@ internal static class TaskDraftWriter
             case MonthlyDOWTrigger monthlyByWeekday:
                 if (draft.Months != before?.Months) monthlyByWeekday.MonthsOfYear = draft.Months;
                 if (draft.DaysOfWeek != before?.DaysOfWeek) monthlyByWeekday.DaysOfWeek = draft.DaysOfWeek;
-                if (draft.Weeks != before?.Weeks) monthlyByWeekday.WeeksOfMonth = draft.Weeks;
+                if (draft.Weeks != before?.Weeks)
+                {
+                    // Task Scheduler keeps the last week apart from the others, and the library only ever switches it on.
+                    monthlyByWeekday.WeeksOfMonth = draft.Weeks;
+                    monthlyByWeekday.RunOnLastWeekOfMonth = draft.Weeks.HasFlag(WhichWeek.LastWeek);
+                }
                 if (delayChanged) monthlyByWeekday.RandomDelay = draft.RandomDelay;
                 break;
 

@@ -240,6 +240,29 @@ public class TaskDraftRoundTripTests
         Assert.Equal(end, saved.End);
     }
 
+    /// <summary>Both ways a change is written: onto the trigger itself, and onto a copy when the list has changed as well.</summary>
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheLastWeekOfTheMonth_CanBeTakenOffATrigger(bool listChanges)
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        var task = RegisterWithTrigger(sandbox, new MonthlyDOWTrigger(DaysOfTheWeek.Monday, MonthsOfTheYear.AllMonths, WhichWeek.SecondWeek | WhichWeek.LastWeek)
+        {
+            StartBoundary = new DateTime(2030, 2, 1, 8, 0, 0)
+        });
+        Assert.Equal(WhichWeek.SecondWeek | WhichWeek.LastWeek, ReadTrigger(sandbox, task).Weeks);
+
+        Edit(sandbox, task, draft =>
+        {
+            TriggerDraft changed = draft.Triggers[0] with { Weeks = WhichWeek.SecondWeek };
+            return draft with { Triggers = listChanges ? [new TriggerDraft { Type = TriggerType.AtStartup }, changed] : [changed] };
+        });
+
+        Assert.Equal(WhichWeek.SecondWeek, TaskDraftReader.Read(sandbox.Service.GetTask(task.Path)).Triggers[^1].Weeks);
+    }
+
     [SkippableFact]
     public void RemovingATrigger_KeepsTheOthersIntact()
     {
