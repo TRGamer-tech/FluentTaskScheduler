@@ -90,6 +90,19 @@ public sealed class ReminderServiceTests : SnoozeTestBase
     }
 
     [Fact]
+    public void TheTasksOfWindows_AreNotEvenRead()
+    {
+        Store.Add(Backup);
+        for (int i = 0; i < 200; i++) Store.Add($@"\Microsoft\Windows\Component{i % 40}\Job {i}");
+        StartReminders();
+
+        AdvanceMinutes(1);
+
+        Assert.Equal(1, Store.Listings);
+        Assert.Equal(1, Store.TasksListed);
+    }
+
+    [Fact]
     public async Task WhileAllTasksAreSnoozed_NothingIsAnnounced_AndTheTasksAreNotEvenListed()
     {
         Store.Add(Backup);

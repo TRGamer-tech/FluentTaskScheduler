@@ -60,12 +60,16 @@ public sealed class FakeTaskStore : ITaskStore
     /// <summary>Called by <see cref="GetTasks"/> on the reading thread when it has read the tasks and before it hands them over; block in it to make a listing slow.</summary>
     public Action? Listed { get; set; }
 
-    public IReadOnlyList<TaskRow> GetTasks()
+    /// <summary>How many tasks were read for all listings together.</summary>
+    public int TasksListed { get; private set; }
+
+    public IReadOnlyList<TaskRow> GetTasks(bool ofWindowsToo = true)
     {
         Listings++;
         if (ListingFails is { } failure) throw failure;
 
-        var rows = _tasks.Select(entry => RowOf(entry.Key, entry.Value)).ToList();
+        var rows = _tasks.Where(entry => ofWindowsToo || !WindowsTasks.Contains(entry.Key)).Select(entry => RowOf(entry.Key, entry.Value)).ToList();
+        TasksListed += rows.Count;
         Listed?.Invoke();
         return rows;
     }

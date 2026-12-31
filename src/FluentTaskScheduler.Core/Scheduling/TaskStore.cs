@@ -12,11 +12,11 @@ public sealed class TaskStore : ITaskStore
     // Every operation opens its own short-lived session with the Task Scheduler service.
     private static TaskService Open() => new();
 
-    public IReadOnlyList<TaskRow> GetTasks()
+    public IReadOnlyList<TaskRow> GetTasks(bool ofWindowsToo = true)
     {
         using var service = Open();
         var rows = new List<TaskRow>();
-        Collect(service.RootFolder, rows);
+        Collect(service.RootFolder, rows, ofWindowsToo);
         return rows;
     }
 
@@ -26,8 +26,10 @@ public sealed class TaskStore : ITaskStore
     /// A folder that is deleted while the tree is walked is skipped the same way; Task Scheduler
     /// reports it as a file or path that does not exist.
     /// </summary>
-    internal static void Collect(TaskFolder folder, List<TaskRow> rows)
+    internal static void Collect(TaskFolder folder, List<TaskRow> rows, bool ofWindowsToo = true)
     {
+        if (!ofWindowsToo && WindowsTasks.IsTheirFolder(folder.Path)) return;
+
         try
         {
             foreach (var task in folder.Tasks.Where(task => !WindowsSnoozeAlarms.Contains(task.Path))) rows.Add(TaskRowReader.Read(task));
@@ -48,7 +50,7 @@ public sealed class TaskStore : ITaskStore
             return;
         }
 
-        foreach (var subFolder in subFolders) Collect(subFolder, rows);
+        foreach (var subFolder in subFolders) Collect(subFolder, rows, ofWindowsToo);
     }
 
     public TaskRow? GetTask(string path)

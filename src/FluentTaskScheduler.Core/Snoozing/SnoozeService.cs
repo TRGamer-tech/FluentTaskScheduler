@@ -202,7 +202,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
         // Listing every task is the slow part. It is only done when tasks are going to be disabled.
         IEnumerable<string> toDisable = suspend
-            ? _store.GetTasks().Where(task => task.IsEnabled && Covers(task.Path)).Select(task => task.Path)
+            ? _store.GetTasks(settings.SnoozeIncludeMicrosoftTasks).Where(task => task.IsEnabled && Covers(task.Path)).Select(task => task.Path)
             : [];
 
         SnoozeWindow window = WindowUntil(end);

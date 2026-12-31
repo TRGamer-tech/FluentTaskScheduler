@@ -4,7 +4,11 @@ namespace FluentTaskScheduler.Scheduling;
 public interface ITaskStore
 {
     /// <summary>Every task the current user can see, in all folders.</summary>
-    IReadOnlyList<TaskRow> GetTasks();
+    /// <param name="ofWindowsToo">
+    /// False leaves out the tasks of Windows itself, which are nine in ten. Task Scheduler is asked
+    /// half a dozen questions about each task, so whoever has no use for these should not ask for them.
+    /// </param>
+    IReadOnlyList<TaskRow> GetTasks(bool ofWindowsToo = true);
 
     /// <summary>One task as <see cref="GetTasks"/> lists it, read afresh; null only if it does not exist.</summary>
     /// <exception cref="TaskAccessDeniedException">The task exists, but Windows does not let this user read it.</exception>

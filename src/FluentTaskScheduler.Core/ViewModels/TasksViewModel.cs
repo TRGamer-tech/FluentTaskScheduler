@@ -575,7 +575,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     {
         try
         {
-            IReadOnlyList<TaskRow> fresh = await Task.Run(_store.GetTasks);
+            IReadOnlyList<TaskRow> fresh = await Task.Run(() => _store.GetTasks());
             Merge(fresh);
             LoadError = null;
         }

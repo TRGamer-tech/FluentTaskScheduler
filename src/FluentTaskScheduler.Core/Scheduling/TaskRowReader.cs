@@ -17,11 +17,11 @@ internal static class TaskRowReader
         try
         {
             row.State = ToRowState(task.State);
-            row.IsEnabled = task.Enabled;
+            row.IsEnabled = task.Enabled; // asks Task Scheduler, as each of these does
             row.LastRunTime = NullIfNever(task.LastRunTime);
             // Task Scheduler names no next run for a disabled task, and the library then works one
             // out from the triggers: a moment at which the task is not going to run.
-            row.NextRunTime = task.Enabled ? NullIfNever(task.NextRunTime) : null;
+            row.NextRunTime = row.IsEnabled ? NullIfNever(task.NextRunTime) : null;
 
             var definition = task.Definition;
             var metadata = TaskMetadata.Split(definition.RegistrationInfo.Description);

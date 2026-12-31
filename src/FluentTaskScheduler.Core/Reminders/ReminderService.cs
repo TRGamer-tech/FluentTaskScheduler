@@ -152,10 +152,10 @@ public sealed class ReminderService : IDisposable
         DateTimeOffset nextLook = now + RefreshInterval;
         var announced = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (TaskRow task in _store.GetTasks())
+        foreach (TaskRow task in _store.GetTasks(ofWindowsToo: false))
         {
             // A task that is snoozed on its own is disabled, so the first test covers it.
-            if (!task.IsEnabled || task.IsHidden || WindowsTasks.Contains(task.Path) || task.NextRunTime is not { } nextRun) continue;
+            if (!task.IsEnabled || task.IsHidden || task.NextRunTime is not { } nextRun) continue;
 
             // For a trigger with a random delay, Task Scheduler can name another moment whenever it is
             // asked. So the run that was announced stays the next one for as long as it is ahead.
