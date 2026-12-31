@@ -26,7 +26,7 @@
 
 # Changelog:
 
-## [V2.0.2] - not published yet
+## [V2.0.2] - 2026-12-31
 
 ### Updates and installation
 - After an update of an app that is installed for all users, only administrators can change its
