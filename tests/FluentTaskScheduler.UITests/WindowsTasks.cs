@@ -101,6 +101,13 @@ public sealed class WindowsTasks : IDisposable
         return XElement.Parse(xml[xml.IndexOf("<Task", StringComparison.Ordinal)..]);
     }
 
+    /// <summary>
+    /// The arguments of the task's first action, line by line as they are stored. schtasks ends each
+    /// line of its answer twice, so those of the definition have empty lines in between.
+    /// </summary>
+    public string Arguments(string name) =>
+        RunScript($"[Console]::Out.Write($scheduler.GetFolder('\\{Folder.TrimStart('\\')}').GetTask('{name}').Definition.Actions.Item(1).Arguments)");
+
     /// <summary>The text of the element at <paramref name="path"/> below the task element, or null if it is not there.</summary>
     public string? Value(string name, params string[] path)
     {

@@ -222,7 +222,7 @@ public sealed class TaskTests : IDisposable
 
         string? saved = null;
         bool allStayed = AppSession.Eventually(() =>
-            (saved = _windows.Value("Several lines", "Actions", "Exec", "Arguments")?.ReplaceLineEndings("\n")) == lines + "0");
+            (saved = _windows.Arguments("Several lines").ReplaceLineEndings("\n")) == lines + "0");
         Assert.True(allStayed, $"The task now has the arguments \"{saved}\". " + ProblemsShown(app));
     }
 
