@@ -77,10 +77,8 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
 
     public void Import(string path)
     {
-        AppSettings imported = Parse(File.ReadAllText(path))
-            ?? throw new InvalidDataException("The file does not contain settings of this app.");
-
-        Update(current => imported with
+        string json = File.ReadAllText(path);
+        Update(current => (Parse(json, others: current) ?? throw new InvalidDataException("The file does not contain settings of this app.")) with
         {
             WindowWidth = current.WindowWidth,
             WindowHeight = current.WindowHeight,
@@ -109,7 +107,7 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
             return new AppSettings();
         }
 
-        if (Parse(json) is { } settings) return settings;
+        if (Parse(json, others: new AppSettings()) is { } settings) return settings;
 
         // Keep what was there: the next save would otherwise overwrite the only copy.
         try
@@ -127,14 +125,15 @@ public sealed class SettingsStore : ISettingsStore, IDisposable
     }
 
     /// <summary>Null when the text is not a settings file: no JSON object, wrong value types, or none of the known settings in it.</summary>
-    private static AppSettings? Parse(string json)
+    /// <param name="others">Gives the settings that the text does not mention.</param>
+    private static AppSettings? Parse(string json, AppSettings others)
     {
         try
         {
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
 
-            return SettingsReader.Read(document.RootElement)?.Normalized();
+            return SettingsReader.Read(document.RootElement, others)?.Normalized();
         }
         catch (JsonException)
         {

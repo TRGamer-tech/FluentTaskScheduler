@@ -10,11 +10,12 @@ namespace FluentTaskScheduler.Settings;
 /// </summary>
 internal static class SettingsReader
 {
+    /// <param name="others">Gives the settings that are not in the file.</param>
     /// <returns>The settings; null when the file has none this app knows.</returns>
     /// <exception cref="JsonException">A setting has a value of another kind.</exception>
-    public static AppSettings? Read(JsonElement file)
+    public static AppSettings? Read(JsonElement file, AppSettings others)
     {
-        var settings = new AppSettings();
+        AppSettings settings = others;
         bool any = false;
         foreach (JsonProperty entry in file.EnumerateObject())
         {

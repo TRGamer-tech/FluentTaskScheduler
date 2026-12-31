@@ -22,7 +22,8 @@ public interface ISettingsStore
 
     /// <summary>
     /// Takes over the preferences from a file written by <see cref="Export"/>. What describes this
-    /// machine rather than a preference (window size, last folder) stays as it is.
+    /// machine rather than a preference (window size, last folder) stays as it is, and so does
+    /// everything the file does not mention.
     /// </summary>
     /// <exception cref="InvalidDataException">The file does not hold settings of this app.</exception>
     void Import(string path);

@@ -227,6 +227,20 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(AppTheme.Light, reopened.Current.Theme);
     }
 
+    /// <summary>A file of an older version, or of the sibling app, knows nothing of some settings. That is no reason to lose them.</summary>
+    [Fact]
+    public void WhatAnImportedFileDoesNotMention_StaysAsItIs()
+    {
+        string file = _folder.File("other.json");
+        File.WriteAllText(file, """{"Theme":"Dark","EnableLogging":false,"OfAnotherApp":["something"]}""");
+        using var store = NewStore();
+        store.Update(s => s with { ConfirmDelete = false, SavedTags = ["one", "two"], IsMicaEnabled = false });
+
+        store.Import(file);
+
+        Assert.Equal(new AppSettings { Theme = AppTheme.Dark, EnableLogging = false, ConfirmDelete = false, SavedTags = ["one", "two"], IsMicaEnabled = false }, store.Current);
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("{ \"name\": \"something else entirely\" }")]
