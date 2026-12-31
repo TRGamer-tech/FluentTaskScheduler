@@ -245,7 +245,7 @@
                                      Text="{x:Bind ViewModel.RestartInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{x:Bind l:Loc.Get('Dialog.RestartUpTo')}" VerticalAlignment="Center"/>
-                                <NumberBox x:Name="EditorRestartCount" Minimum="1" Maximum="999" SpinButtonPlacementMode="Inline" MinWidth="120"
+                                <NumberBox x:Name="EditorRestartCount" controls:TypedNumber.CountsOnEnter="True" Minimum="1" Maximum="999" SpinButtonPlacementMode="Inline" MinWidth="120"
                                            AutomationProperties.Name="{x:Bind l:Loc.Get('Dialog.RestartUpTo')}"
                                            Value="{x:Bind ViewModel.RestartCount, Mode=TwoWay}"/>
                                 <TextBlock Text="{x:Bind l:Loc.Get('Dialog.RestartTimes')}" VerticalAlignment="Center"/>
