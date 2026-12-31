@@ -53,12 +53,15 @@ internal static class TopLevelWindows
     public static bool IsMinimized(nint window) => IsIconic(window);
 
     /// <summary>The visible top-level windows, the topmost first.</summary>
-    public static List<nint> Visible()
+    public static List<nint> Visible() => All().FindAll(IsVisible);
+
+    /// <summary>The top-level windows, the hidden ones as well, the topmost first.</summary>
+    public static List<nint> All()
     {
         var windows = new List<nint>();
         EnumWindows((window, _) =>
         {
-            if (IsWindowVisible(window)) windows.Add(window);
+            windows.Add(window);
             return true;
         }, 0);
         return windows;
@@ -93,6 +96,9 @@ internal static class TopLevelWindows
 
     /// <summary>Minimizes <paramref name="window"/>; Windows then gives the foreground to the window under it.</summary>
     public static void Minimize(nint window) => ShowWindow(window, MinimizeCommand);
+
+    /// <summary>Moves <paramref name="window"/>, also a hidden one and also to where no display is, and leaves everything else about it as it is.</summary>
+    public static void Move(nint window, Point place) => SetWindowPos(window, 0, place.X, place.Y, 0, 0, KeepSize | KeepOrder | KeepInactive);
 
     /// <summary>The dialog <paramref name="window"/> has open, where the foreground belongs while it is; otherwise the window itself.</summary>
     public static nint LastActivePopupOf(nint window) => GetLastActivePopup(window);
@@ -189,6 +195,7 @@ internal static class TopLevelWindows
     private const uint WhiteRectangle = 0x6;     // SS_WHITERECT
     private const uint KeepSize = 0x0001;        // SWP_NOSIZE
     private const uint KeepPosition = 0x0002;    // SWP_NOMOVE
+    private const uint KeepOrder = 0x0004;       // SWP_NOZORDER
     private const uint KeepInactive = 0x0010;    // SWP_NOACTIVATE
     private const uint Show = 0x0040;            // SWP_SHOWWINDOW
 

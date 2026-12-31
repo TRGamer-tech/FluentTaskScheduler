@@ -64,6 +64,16 @@ public sealed class AppSession : IDisposable
     /// <summary>False once the window is hidden, as it is while the app lives in the notification area only.</summary>
     public bool IsWindowVisible => TopLevelWindows.IsVisible(_windowHandle);
 
+    /// <summary>Whether the window has the foreground, which also puts it in front of the windows of other programs.</summary>
+    public bool IsInTheForeground => TopLevelWindows.Foreground == _windowHandle;
+
+    /// <summary>The windows the app has open, the hidden ones as well.</summary>
+    public List<nint> OpenWindows => TopLevelWindows.All().FindAll(window =>
+        TopLevelWindows.ProcessOf(window) == _app.ProcessId && TopLevelWindows.ClassOf(window) == TopLevelWindows.ClassOf(_windowHandle));
+
+    /// <summary>Moves the window, hidden or not, to where no display is.</summary>
+    public void MoveOffTheScreen() => TopLevelWindows.Move(_windowHandle, new System.Drawing.Point(-20000, -20000));
+
     /// <summary>Starts the app a second time, the way a user who cannot find its window would, and waits for that instance to end.</summary>
     public void StartAgain()
     {
@@ -385,6 +395,23 @@ public sealed class AppSession : IDisposable
         {
             // A failure on the timer's thread would end the whole test run.
             Console.WriteLine($"Keeping the app's window in the foreground failed: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _guarding, 0);
+        }
+    }
+
+    /// <summary>
+    /// Runs the part of a test in which the app's window is to come to the front by itself:
+    /// <see cref="GuardForeground"/> would bring it there. The guard does nothing while its turn is taken.
+    /// </summary>
+    public void WithoutForegroundGuard(Action part)
+    {
+        while (Interlocked.Exchange(ref _guarding, 1) == 1) Thread.Sleep(50); // a look that is under way ends first
+        try
+        {
+            part();
         }
         finally
         {
@@ -738,8 +765,9 @@ public sealed class AppSession : IDisposable
     private static bool AskToEnd(Application app) =>
         RequestEnd() && Retry.WhileFalse(() => app.HasExited, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100)).Success;
 
+    /// <summary>Asks the app to end the way its uninstaller does.</summary>
     /// <returns>False if there is no app that could be asked.</returns>
-    private static bool RequestEnd()
+    public static bool RequestEnd()
     {
         // The name the app gives the request, in SingleInstance: one per Windows account.
         string request = $"FluentTaskScheduler_{WindowsIdentity.GetCurrent().User!.Value}_Exit";

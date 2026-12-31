@@ -24,6 +24,26 @@ public class TrayTests
         Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "Starting the app again did not bring the window back.");
     }
 
+    /// <summary>
+    /// The display was unplugged meanwhile, or a remote session has a smaller one. Windows moves the
+    /// windows that show then, and leaves a hidden one where it was. There is no display to unplug
+    /// here, so the test moves the hidden window to where none is.
+    /// </summary>
+    [Fact]
+    public void AWindowHiddenOnADisplayThatIsGone_ComesBackOnTheScreen()
+    {
+        using var app = AppSession.Launch("tray-display-gone");
+        app.Window.Close();
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
+        app.MoveOffTheScreen();
+
+        app.StartAgain();
+
+        Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "Starting the app again did not bring the window back.");
+        Assert.True(AppSession.Eventually(() => app.Screen.Contains(app.Window.BoundingRectangle)),
+            $"The window came back at {app.Window.BoundingRectangle}, which reaches beyond the screen {app.Screen}.");
+    }
+
     [Fact]
     public void TheApp_SavesPower_OnlyWhileItsWindowIsHidden()
     {
@@ -74,6 +94,35 @@ public class TrayTests
         Assert.Equal([0, 0, 0, 0, 0], exitCodes);
     }
 
+    /// <summary>
+    /// The app is asked to end as its uninstaller does it. An update and a restart as administrator
+    /// end it the same way. Each window is hidden before the icon's menu opens the next one: while a
+    /// window shows, its button in the taskbar has the name that the icon is looked for by.
+    /// </summary>
+    [Fact]
+    public void AskedToEnd_TheAppEnds_HoweverManyWindowsItHas()
+    {
+        using var app = AppSession.Launch("tray-windows", AppSession.FirstRunDone(("ShowNotifications", false), ("HasSeenTrayHint", true)));
+        app.Window.Close();
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
+        for (int windows = 2; windows <= 3; windows++)
+        {
+            Thread.Sleep(1000); // the button of the window that was just hidden leaves the taskbar with an animation
+            ChooseFromIconsMenu(app, "New Window");
+            Assert.True(AppSession.Eventually(() => app.OpenWindows.Exists(TopLevelWindows.IsVisible)), "New Window in the icon's menu opened no window.");
+            app.OpenWindows.FindAll(TopLevelWindows.IsVisible).ForEach(TopLevelWindows.Close);
+            Assert.True(AppSession.Eventually(() => !app.OpenWindows.Exists(TopLevelWindows.IsVisible)), "Closing the new window did not hide it.");
+            Assert.Equal(windows, app.OpenWindows.Count);
+        }
+
+        Assert.True(AppSession.RequestEnd(), "The app cannot be asked to end.");
+        bool ended = AppSession.Eventually(() => app.HasExited);
+
+        // The app takes such a request only once. Ended from outside, it would leave its icon behind, in the way of the next test.
+        if (!ended) ChooseFromIconsMenu(app, "Exit");
+        Assert.True(ended, "The app kept running, with a window left over.");
+    }
+
     [Fact]
     public void MinimizingHidesTheWindowToo_WhenThatIsSwitchedOn()
     {
@@ -85,6 +134,10 @@ public class TrayTests
         app.StartAgain();
         Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "Starting the app again did not bring the window back.");
         Assert.True(AppSession.Eventually(() => app.Window.Patterns.Window.Pattern.WindowVisualState.Value == WindowVisualState.Normal), "The window came back minimized.");
+        Assert.True(AppSession.Eventually(() => !app.SavesPower), "The app still saves power although its window is back.");
+
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Once the window had come back, minimizing did not hide it any more.");
     }
 
     /// <summary>

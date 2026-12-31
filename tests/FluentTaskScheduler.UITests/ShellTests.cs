@@ -65,6 +65,32 @@ public class ShellTests
             "The first instance's window stayed minimized.");
     }
 
+    /// <summary>
+    /// The usual reason to start the app again: its window is open, behind the one the user works in.
+    /// That one belongs to the test here, which makes the test the program in the foreground, as
+    /// Explorer is for a user: Windows lets only what that one starts hand the foreground on. Should a
+    /// window of the build machine take the foreground in between, it is tried again.
+    /// </summary>
+    [Fact]
+    public void StartingTheAppAgain_BringsTheWindowInFrontOfTheOneThatCoversIt()
+    {
+        using var app = AppSession.Launch("second-start-covered");
+        bool inFront = false;
+
+        app.WithoutForegroundGuard(() =>
+        {
+            using var other = new CoveringWindow(app.Window.BoundingRectangle);
+            inFront = AppSession.Eventually(() =>
+            {
+                if (!other.TakeTheForeground()) return false;
+                app.StartAgain();
+                return AppSession.Eventually(() => app.IsInTheForeground, 3);
+            });
+        });
+
+        Assert.True(inFront, "The window stayed behind the one that covers it.");
+    }
+
     [Fact]
     public void TheNavigationPane_ShrinksToIcons_ThenToAMenuButton_AsTheWindowNarrows()
     {
