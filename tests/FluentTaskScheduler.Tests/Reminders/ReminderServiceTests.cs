@@ -271,6 +271,36 @@ public sealed class ReminderServiceTests : SnoozeTestBase
         Assert.Equal(12, Store.Listings);
     }
 
+    /// <summary>The clock goes on while the computer sleeps, but the timers stand still.</summary>
+    [Fact]
+    public void AfterTheComputerSlept_ATaskThatRunsSoon_IsAnnouncedInTime()
+    {
+        Store.Add(Backup);
+        RunsAt(Backup, Start.AddHours(8).AddMinutes(5));
+        StartReminders();
+        AdvanceMinutes(1);
+
+        // It wakes up four minutes before the run, and a minute later the app has noticed.
+        Time.ShiftClock(TimeSpan.FromHours(8));
+        for (int minute = 0; minute < 10; minute++) AdvanceMinutes(1);
+
+        Assert.Equal(["TaskRunsSoon Backup in 3"], Announced);
+    }
+
+    [Fact]
+    public void AfterTheClockWasSetBack_TasksAreAnnouncedByTheNewTime()
+    {
+        Store.Add(Backup);
+        RunsAt(Backup, Start.AddHours(-3).AddMinutes(30));
+        StartReminders();
+        AdvanceMinutes(1);
+
+        Time.ShiftClock(TimeSpan.FromHours(-3));
+        for (int minute = 0; minute < 28; minute++) AdvanceMinutes(1);
+
+        Assert.Equal(["TaskRunsSoon Backup in 5"], Announced);
+    }
+
     [Fact]
     public void ATaskThatRunsAgainWithinTheLeadTime_IsNotAnnounced_WhileOthersAre()
     {

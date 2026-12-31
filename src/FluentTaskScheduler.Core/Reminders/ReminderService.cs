@@ -28,6 +28,12 @@ public sealed class ReminderService : IDisposable
     /// <summary>While the app starts, the window is loading the task list; the first look waits until that is out of the way.</summary>
     private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// A timer stands still while the computer sleeps, so the wait for the next look is cut into
+    /// steps of this length. A look that has become due by the time it wakes up comes within one.
+    /// </summary>
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
+
     private readonly ITaskStore _store;
     private readonly ISettingsStore _settings;
     private readonly ISnoozeService _snooze;
@@ -38,6 +44,12 @@ public sealed class ReminderService : IDisposable
 
     /// <summary>The runs that have been announced and are still ahead, by task path.</summary>
     private Dictionary<string, DateTimeOffset> _announced = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>When the tasks are to be listed again. As with the announced runs, only a look uses it.</summary>
+    private DateTimeOffset _nextLook;
+
+    /// <summary>1 while a look is asked for that does not wait until then. Set on any thread.</summary>
+    private int _lookNow;
 
     /// <summary>Whether, at the last change of the snooze state, nothing was snoozed for all tasks and no task was being switched.</summary>
     private volatile bool _snoozeAtRest;
@@ -94,7 +106,11 @@ public sealed class ReminderService : IDisposable
     private static bool IsAtRest(SnoozeState state) => state is { Global: null, IsBusy: false };
 
     /// <summary>Hands the look to the timer thread, so that whoever reported the change does not wait for it.</summary>
-    private void LookNow() => _timer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    private void LookNow()
+    {
+        Interlocked.Exchange(ref _lookNow, 1);
+        _timer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+    }
 
     private void Look()
     {
@@ -104,8 +120,15 @@ public sealed class ReminderService : IDisposable
             {
                 // Without a next look the timer stays off; a change of the settings or the end of
                 // the snooze starts it again.
-                if (Wanted(_settings.Current) && _snooze.State.Global is null)
-                    _timer.Change(AnnounceWhatIsDue(), Timeout.InfiniteTimeSpan);
+                if (!Wanted(_settings.Current) || _snooze.State.Global is not null) return;
+
+                DateTimeOffset now = _time.GetUtcNow();
+                // More than an interval ahead: the clock was set back since.
+                bool isDue = now >= _nextLook || _nextLook - now > RefreshInterval;
+                if (Interlocked.Exchange(ref _lookNow, 0) == 1 || isDue) _nextLook = now + AnnounceWhatIsDue();
+
+                TimeSpan wait = _nextLook - now;
+                _timer.Change(wait < LongestWait ? wait : LongestWait, Timeout.InfiniteTimeSpan);
             }
             catch (Exception ex)
             {
