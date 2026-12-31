@@ -26,7 +26,7 @@
 
 # Changelog:
 
-## [Unreleased]
+## [V2.0.2] - not published yet
 
 ### Updates and installation
 - After an update of an app that is installed for all users, only administrators can change its
@@ -102,6 +102,18 @@
   long as the task ran.
 - The look for tasks that run soon, which comes every five minutes, no longer reads the tasks of
   Windows itself. It takes up to 15 ms instead of up to 0.7 seconds.
+
+### Memory and disk space
+- The details of a task leave the memory when you close them. Until now all that were opened stayed,
+  with their history, for as long as the app ran.
+- A second window that is closed for good leaves the memory as well. Each of them left about 30 MB.
+- So does what a window showed before a change of the language, of OLED black or of smooth scrolling,
+  for which it is built anew. Each change left about 7 MB.
+- The package an update came in is deleted once the update is installed. It took over 70 MB of the
+  disk.
+- The app takes 185 MB of the disk instead of 176, and the downloads are up to 3 MB bigger. The
+  faster start needs 18 MB more, and 9 MB of that is saved elsewhere: the app comes without files
+  that only a debugger reads, and without the texts of WinUI in 82 languages that it does not speak.
 
 ## [V2.0.1] - 2026-12-30
 
