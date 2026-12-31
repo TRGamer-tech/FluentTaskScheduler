@@ -572,6 +572,10 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
                 Refilter();
             }
         }
+        catch (TaskAccessDeniedException)
+        {
+            // Listed, but not for this user to read: there is nothing new to show.
+        }
         catch (Exception ex)
         {
             // Whatever went wrong, with Task Scheduler or with showing its answer: the row keeps

@@ -128,13 +128,23 @@ public sealed class CommandLine(ITaskStore store, ITaskRunner runner, ITaskHisto
     private int ExportHistory(string task, string file)
     {
         // The log names a task exactly as Task Scheduler spells it, so that spelling is asked for.
-        // A task that is gone can still have history; it is then looked for as typed.
-        TaskRow? row = store.GetTask(task);
+        // A task that is gone, or that this user may not read, can still have history; it is then
+        // looked for as typed.
+        TaskRow? row = null;
+        Exception missing = new TaskNotFoundException(task);
+        try
+        {
+            row = store.GetTask(task);
+        }
+        catch (TaskAccessDeniedException ex)
+        {
+            missing = ex;
+        }
         string path = row?.Path ?? task;
         IReadOnlyList<TaskEvent> events = history.GetEvents(path, MostEventsExported);
         bool recording = history.GetLogState() != LogState.Disabled;
 
-        if (events.Count == 0 && row is null) throw new TaskNotFoundException(task);
+        if (events.Count == 0 && row is null) throw missing;
         if (events.Count == 0 && !recording)
         {
             output.WriteLine($"No history: Task Scheduler is not recording any on this computer. Switch it on in the app, or as administrator with: wevtutil sl {TaskSchedulerLog.Channel} /e:true");

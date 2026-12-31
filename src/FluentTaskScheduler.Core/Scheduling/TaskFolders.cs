@@ -105,7 +105,7 @@ public sealed class TaskFolders : ITaskFolders
     public string MoveTask(string taskPath, string folderPath)
     {
         using var service = new TaskService();
-        var task = service.GetTask(taskPath) ?? throw new TaskNotFoundException(taskPath);
+        var task = TaskLookup.Find(service, taskPath) ?? throw new TaskNotFoundException(taskPath);
         if (string.Equals(task.Folder.Path, folderPath, StringComparison.OrdinalIgnoreCase)) return task.Path;
 
         try

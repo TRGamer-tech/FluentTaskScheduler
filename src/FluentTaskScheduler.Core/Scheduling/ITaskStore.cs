@@ -6,12 +6,14 @@ public interface ITaskStore
     /// <summary>Every task the current user can see, in all folders.</summary>
     IReadOnlyList<TaskRow> GetTasks();
 
-    /// <summary>One task as <see cref="GetTasks"/> lists it, read afresh; null if it does not exist or this user cannot see it.</summary>
+    /// <summary>One task as <see cref="GetTasks"/> lists it, read afresh; null only if it does not exist.</summary>
+    /// <exception cref="TaskAccessDeniedException">The task exists, but Windows does not let this user read it.</exception>
     TaskRow? GetTask(string path);
 
+    /// <summary>Whether there is a task at <paramref name="path"/>, also when this user may not read it.</summary>
     bool Exists(string path);
 
-    /// <summary>The current state of each of the given tasks; a task that no longer exists is left out.</summary>
+    /// <summary>The current state of each of the given tasks; one that no longer exists, or that this user may not read, is left out.</summary>
     IReadOnlyDictionary<string, TaskRowState> GetStates(IEnumerable<string> paths);
 
     /// <summary>How many tasks are running at this moment, hidden ones included. A task with several instances counts once.</summary>

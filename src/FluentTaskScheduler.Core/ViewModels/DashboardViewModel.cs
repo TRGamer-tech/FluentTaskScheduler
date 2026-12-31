@@ -385,10 +385,17 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         List<string> known = paths.Where(had.Contains).ToList();
         if (known.Count == 0) return;
 
-        Dictionary<string, TaskRow?> fresh;
+        var fresh = new Dictionary<string, TaskRow?>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            fresh = await Task.Run(() => known.ToDictionary(path => path, _store.GetTask, StringComparer.OrdinalIgnoreCase));
+            await Task.Run(() =>
+            {
+                foreach (string path in known)
+                {
+                    try { fresh[path] = _store.GetTask(path); }
+                    catch (TaskAccessDeniedException) { } // listed, but not for this user to read: it stays as it is
+                }
+            });
         }
         catch (Exception ex)
         {

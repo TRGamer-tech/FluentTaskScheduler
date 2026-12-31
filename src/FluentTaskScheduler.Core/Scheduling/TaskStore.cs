@@ -53,13 +53,20 @@ public sealed class TaskStore : ITaskStore
     public TaskRow? GetTask(string path)
     {
         using var service = Open();
-        return service.GetTask(path) is { } task ? TaskRowReader.Read(task) : null;
+        return TaskLookup.Find(service, path) is { } task ? TaskRowReader.Read(task) : null;
     }
 
     public bool Exists(string path)
     {
         using var service = Open();
-        return service.GetTask(path) is not null;
+        try
+        {
+            return TaskLookup.Find(service, path) is not null;
+        }
+        catch (TaskAccessDeniedException)
+        {
+            return true;
+        }
     }
 
     public IReadOnlyDictionary<string, TaskRowState> GetStates(IEnumerable<string> paths)
@@ -326,5 +333,5 @@ public sealed class TaskStore : ITaskStore
     }
 
     private static ScheduledTask Find(TaskService service, string path) =>
-        service.GetTask(path) ?? throw new TaskNotFoundException(path);
+        TaskLookup.Find(service, path) ?? throw new TaskNotFoundException(path);
 }

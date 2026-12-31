@@ -629,6 +629,25 @@ public sealed class TasksViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ATaskThisUserMayNotRead_StaysInTheList_WhenItRuns_AndWhenItIsToBeEditedOrDeleted()
+    {
+        _app.IsElevated = false;
+        _settings.Update(s => s with { ConfirmDelete = false });
+        _store.Unreadable.Add(@"\Backup");
+        await _tasks.ReloadAsync();
+        TaskRow backup = Row(@"\Backup");
+
+        _stream.Complete(FakeTaskEventStream.Finished(@"\Backup", RunStatus.Succeeded));
+        await _tasks.PendingReads;
+        Assert.Null(await _tasks.EditAsync(backup));
+        await _tasks.DeleteCommand.ExecuteAsync(backup);
+
+        Assert.Same(backup, Row(@"\Backup"));
+        Assert.Contains(@"\Backup", Shown);
+        Assert.Equal(["Error: Tasks.Error.DeniedNotElevated", "Error: Tasks.Error.DeniedNotElevated"], _prompts.Shown);
+    }
+
+    [Fact]
     public async Task ANewTask_IsCreatedInTheFolderBeingShown()
     {
         await _tasks.ReloadAsync();

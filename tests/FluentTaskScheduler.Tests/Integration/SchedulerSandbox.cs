@@ -15,11 +15,16 @@ public sealed class SchedulerSandbox : IDisposable
     private const string NoDeleting = "D:(D;;SD;;;WD)(A;;FA;;;WD)";
     private const string Deletable = "D:(A;;FA;;;WD)";
 
+    // Administrators, and the account of the tests is one, may delete the task and change this
+    // list, but not read the task. Task Scheduler runs as SYSTEM and needs its access.
+    private const string NoReading = "D:P(A;;FA;;;SY)(A;;SDWD;;;BA)";
+
     // As in the file system, the right to delete what a folder holds (DT) lets an administrator
     // delete a task that denies it. Everything else the folder and its contents allow everyone.
     private const string NoDeletingContents = "D:(D;;DT;;;WD)(A;OICI;FA;;;WD)";
 
     private bool _hasUndeletable;
+    private readonly List<ScheduledTask> _unreadable = [];
 
     public TaskService Service { get; } = new();
     public TaskFolder Folder { get; }
@@ -72,10 +77,28 @@ public sealed class SchedulerSandbox : IDisposable
         return task;
     }
 
+    /// <summary>
+    /// Registers a simple task that nobody may read until the sandbox is disposed. Skips the test
+    /// where this account may read it all the same.
+    /// </summary>
+    /// <returns>The path of the task.</returns>
+    public string RegisterUnreadable(string name)
+    {
+        var task = Folder.RegisterTaskDefinition(name, SampleTasks.Simple(Service));
+        string path = PathOf(name);
+        _unreadable.Add(task);
+        task.SetSecurityDescriptorSddlForm(NoReading, TaskSetSecurityOptions.DontAddPrincipalAce);
+
+        Skip.IfNot(Service.GetTask(path) is null, $"This account may read a task with the security descriptor {NoReading}, so no task can be made unreadable here.");
+        return path;
+    }
+
     public void Dispose()
     {
         try
         {
+            // While it cannot be read, a task is not among those of the folder.
+            foreach (var task in _unreadable) task.SetSecurityDescriptorSddlForm(Deletable);
             // Copies the code under test made of such a task may have taken its security descriptor along.
             if (_hasUndeletable) AllowDeleting(Folder);
             DeleteRecursive(Folder);

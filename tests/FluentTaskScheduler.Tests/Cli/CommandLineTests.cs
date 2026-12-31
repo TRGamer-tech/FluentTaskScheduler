@@ -159,6 +159,32 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void ExportHistory_OfATaskThisUserMayNotRead_StillWritesWhatTheLogHoldsAboutIt()
+    {
+        _log.Add(HistoryLog, [.. OneRun]);
+        _store.Unreadable.Add(@"\Backup");
+        string file = _folder.File("backup.csv");
+
+        Assert.Equal(CommandLine.Success, Run("--export-history", @"\Backup", "--output", file));
+
+        Assert.Equal(CsvOf(OneRun), File.ReadAllBytes(file));
+    }
+
+    [Theory]
+    [InlineData("--run")]
+    [InlineData("--enable")]
+    [InlineData("--disable")]
+    [InlineData("--export-history")]
+    public void ATaskThisUserMayNotRead_IsReportedAsAccessDenied_NotAsMissing(string command)
+    {
+        _store.Unreadable.Add(@"\Backup");
+
+        Assert.Equal(CommandLine.Failed, Run(command, @"\Backup"));
+
+        Assert.Contains(@"Access denied: \Backup", _output.ToString());
+    }
+
+    [Fact]
     public void ExportHistory_OfATaskThatNeverRan_WritesAFileWithOnlyTheHeader()
     {
         string file = _folder.File("empty.csv");

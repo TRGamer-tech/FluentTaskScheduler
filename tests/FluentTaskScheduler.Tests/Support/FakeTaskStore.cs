@@ -7,7 +7,8 @@ namespace FluentTaskScheduler.Tests.Support;
 /// compare without regard to case, a missing task throws <see cref="TaskNotFoundException"/>,
 /// a new, renamed or imported task never replaces another one but throws
 /// <see cref="TaskExistsException"/>, and a path listed in <see cref="Protected"/> throws
-/// <see cref="TaskAccessDeniedException"/> for anything that would change or start it.
+/// <see cref="TaskAccessDeniedException"/> for anything that would change or start it. One in
+/// <see cref="Unreadable"/> does so for reading it, too.
 /// </summary>
 public sealed class FakeTaskStore : ITaskStore
 {
@@ -17,6 +18,9 @@ public sealed class FakeTaskStore : ITaskStore
 
     /// <summary>Tasks Windows would refuse to change or start.</summary>
     public HashSet<string> Protected { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Tasks Windows lists, but would not let this user read or change, as those of other users without administrator rights.</summary>
+    public HashSet<string> Unreadable { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Every call that changed or started something, in order, e.g. "Run \Backup", "Run \Backup unforced" or "SetEnabled \Backup False".</summary>
     public List<string> Calls { get; } = [];
@@ -74,13 +78,14 @@ public sealed class FakeTaskStore : ITaskStore
     {
         TasksRead.Add(path);
         if (ReadingFails is { } failure) throw failure;
+        MustBeReadable(path);
 
         return _tasks.FirstOrDefault(task => string.Equals(task.Key, path, StringComparison.OrdinalIgnoreCase)) is { Key: not null } found
             ? RowOf(found.Key, found.Value)
             : null;
     }
 
-    private TaskRow RowOf(string path, TaskDraft draft) => new(path)
+    private TaskRow RowOf(string path, TaskDraft draft) => Unreadable.Contains(path) ? new(path) { LoadError = "Access is denied." } : new(path)
     {
         LastRunTime = _runTimes.GetValueOrDefault(path).Last,
         NextRunTime = draft.Enabled ? _runTimes.GetValueOrDefault(path).Next : null,
@@ -108,16 +113,20 @@ public sealed class FakeTaskStore : ITaskStore
     {
         Interlocked.Increment(ref _statesAsked);
         StatesHeldBack?.Wait(TimeSpan.FromSeconds(30));
-        return paths.Where(Exists).Distinct(StringComparer.OrdinalIgnoreCase)
+        return paths.Where(path => Exists(path) && !Unreadable.Contains(path)).Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(path => path, StateOf, StringComparer.OrdinalIgnoreCase);
     }
 
     public int CountRunningTasks() => _running.Count;
 
-    public TaskDraft Load(string path) => Get(path);
+    public TaskDraft Load(string path)
+    {
+        MustBeReadable(path);
+        return Get(path);
+    }
 
     public CompletionActions GetCompletionActions(string path) =>
-        _tasks.TryGetValue(path, out var draft) ? draft.CompletionActions : CompletionActions.None;
+        _tasks.TryGetValue(path, out var draft) && !Unreadable.Contains(path) ? draft.CompletionActions : CompletionActions.None;
 
     public string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null, TaskDraft? loaded = null)
     {
@@ -162,7 +171,7 @@ public sealed class FakeTaskStore : ITaskStore
         _running.Remove(path);
     }
 
-    public string Export(string path) => $"<Task name=\"{Get(path).Name}\" />";
+    public string Export(string path) => $"<Task name=\"{Load(path).Name}\" />";
 
     /// <summary>What <see cref="Inspect"/> reports about any task XML.</summary>
     public TaskImportInfo ImportInfo { get; set; } = new(TaskAccount.CurrentUser, AccountExistsHere: true, HighestPrivileges: false, StoresPassword: false);
@@ -191,7 +200,7 @@ public sealed class FakeTaskStore : ITaskStore
     /// </summary>
     public void Move(string from, string to)
     {
-        TaskDraft task = Get(from);
+        TaskDraft task = Load(from);
         if (Protected.Contains(from)) throw new TaskAccessDeniedException(from, new UnauthorizedAccessException());
         if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase) && _tasks.ContainsKey(to)) throw new TaskExistsException(to);
 
@@ -205,10 +214,16 @@ public sealed class FakeTaskStore : ITaskStore
     private TaskDraft Get(string path) =>
         _tasks.TryGetValue(path, out var draft) ? draft : throw new TaskNotFoundException(path);
 
+    private void MustBeReadable(string path)
+    {
+        if (_tasks.ContainsKey(path) && Unreadable.Contains(path)) throw new TaskAccessDeniedException(path, new UnauthorizedAccessException());
+    }
+
     private void Change(string operation, string path, bool mustExist = true, string? detail = null)
     {
         Before?.Invoke(operation, path);
         if (mustExist && !_tasks.ContainsKey(path)) throw new TaskNotFoundException(path);
+        MustBeReadable(path);
         if (Protected.Contains(path)) throw new TaskAccessDeniedException(path, new UnauthorizedAccessException());
         Calls.Add(detail is null ? $"{operation} {path}" : $"{operation} {path} {detail}");
     }

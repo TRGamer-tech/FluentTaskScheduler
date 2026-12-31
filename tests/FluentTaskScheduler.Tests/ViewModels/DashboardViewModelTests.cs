@@ -340,6 +340,21 @@ public sealed class DashboardViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ATaskThisUserMayNotRead_StaysCounted_AndTheOthersThatRanAreReadAgain()
+    {
+        _store.Add(@"\Private").Unreadable.Add(@"\Private");
+        await _dashboard.ShowAsync();
+        _store.Run(Succeeds);
+
+        _stream.Start(FakeTaskEventStream.Running(@"\Private", started: Now));
+        _stream.Start(FakeTaskEventStream.Running(Succeeds, started: Now));
+        await AfterTheRefreshDelayAsync();
+
+        Assert.Equal((4, 1), (Figures.TotalTasks, Figures.RunningTasks));
+        Assert.Equal(Succeeds, Assert.Single(_dashboard.Running).TaskPath);
+    }
+
+    [Fact]
     public async Task WhenTheTasksThatRanCannotBeReadAgain_TheDashboardKeepsWhatItHas_AndReadsThemOnTheNextReport()
     {
         await _dashboard.ShowAsync();

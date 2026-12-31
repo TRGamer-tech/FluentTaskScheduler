@@ -337,6 +337,23 @@ public sealed class SnoozeRecoveryTests : SnoozeTestBase
     }
 
     [Fact]
+    public async Task ATaskSnoozedAsAdministrator_ThatTheAppMayNotEvenReadWithoutThoseRights_IsNotForgotten()
+    {
+        Store.Add(A);
+        SuspendTriggers();
+        var elevated = await StartedService();
+        await elevated.SnoozeAllAsync(After(60));
+        elevated.Dispose();
+        Store.Unreadable.Add(A);
+
+        var snooze = await StartedService();
+        await snooze.ResumeAllAsync();
+
+        var pending = Assert.Single(snooze.State.PendingRestores);
+        Assert.Equal((A, RestoreFailure.AccessDenied), (pending.TaskPath, pending.Reason));
+    }
+
+    [Fact]
     public async Task DyingWhileDisablingAsAdministrator_AndComingBackWithoutThoseRights_KeepsTheDisabledTaskOnRecord()
     {
         Store.Add(A).Add(B);

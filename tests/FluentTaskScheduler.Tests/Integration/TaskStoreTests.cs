@@ -373,6 +373,29 @@ public class TaskStoreTests
         Assert.Throws<TaskNotFoundException>(() => _store.Delete(path));
         Assert.Throws<TaskNotFoundException>(() => _store.SetEnabled(path, true));
         Assert.False(_store.Exists(path));
+
+        Assert.Null(_store.GetTask(sandbox.FolderPath + @"\No such folder\Nope"));
+        Assert.Null(_store.GetTask(sandbox.PathOf("No? such| name")));
+    }
+
+    [SkippableFact]
+    public void ATaskThisUserMayNotRead_IsReportedAsSuch_AndNotAsMissing()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        string path = sandbox.RegisterUnreadable("Private");
+
+        Assert.Equal(path, Assert.Throws<TaskAccessDeniedException>(() => _store.GetTask(path)).Path);
+        Assert.Throws<TaskAccessDeniedException>(() => _store.Load(path));
+        Assert.Throws<TaskAccessDeniedException>(() => _store.Run(path));
+        Assert.Throws<TaskAccessDeniedException>(() => _store.SetEnabled(path, true));
+        Assert.Throws<TaskAccessDeniedException>(() => _store.Delete(path));
+        Assert.Throws<TaskAccessDeniedException>(() => new TaskFolders().MoveTask(path, sandbox.FolderPath + @"\Target"));
+        Assert.True(_store.Exists(path));
+
+        // These two are asked about any task on the computer and leave out what they cannot tell.
+        Assert.Empty(_store.GetStates([path]));
+        Assert.Equal(CompletionActions.None, _store.GetCompletionActions(path));
     }
 
     [SkippableFact]
