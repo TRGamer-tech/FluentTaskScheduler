@@ -18,6 +18,7 @@ public sealed partial class TasksPage : Page
     private readonly FoldersViewModel _folders;
     private readonly TaskDetailsFactory _details;
     private bool _dialogOpen;
+    private bool _keyRepeats;
     private TaskRow? _menuRow;
 
     public TasksPage(TasksViewModel viewModel, SnoozeViewModel snooze, FoldersViewModel folders, TaskDetailsFactory details, IDialogService dialogs)
@@ -287,10 +288,15 @@ public sealed partial class TasksPage : Page
         if (ViewModel.SelectedTask is { } row) await EditAsync(row);
     }
 
+    // Comes before the accelerators, whose own event does not say whether the key is only still down.
+    private void TaskList_PreviewKeyDown(object sender, KeyRoutedEventArgs e) => _keyRepeats = e.KeyStatus.WasKeyDown;
+
     private async void RunAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        if (ViewModel.HasSelection) await ViewModel.RunCommand.ExecuteAsync(null);
+        // A task is started next to a run of it that is going on. With each repeat of a key that
+        // is held down there would be one more.
+        if (ViewModel.HasSelection && !_keyRepeats) await ViewModel.RunCommand.ExecuteAsync(null);
     }
 
     private async void DeleteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

@@ -208,6 +208,7 @@
         <ListView x:Name="TaskList" Grid.Row="4" Margin="-12,4,-12,0"
                   SelectionMode="Extended" IsItemClickEnabled="True"
                   ItemsSource="{x:Bind ViewModel.Tasks}"
+                  PreviewKeyDown="TaskList_PreviewKeyDown"
                   KeyboardAcceleratorPlacementMode="Hidden"
                   ItemClick="TaskList_ItemClick" SelectionChanged="TaskList_SelectionChanged" ContextRequested="TaskList_ContextRequested"
                   AutomationProperties.Name="{x:Bind l:Loc.Get('Main.Header.ScheduledTasks')}">
