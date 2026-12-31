@@ -88,4 +88,29 @@ public sealed class UpdaterFolderTests : IDisposable
         Assert.Equal(["Update.exe"], Files());
         Assert.Contains(Folder, Assert.Single(_failures));
     }
+
+    [Fact]
+    public void AnInstalledPackage_IsDeleted_AndOneThatIsStillToBeInstalled_Stays()
+    {
+        Write("packages/FluentTaskScheduler-2.0.0-win-x64-full.nupkg", "packages/FluentTaskScheduler-2.0.1-win-x64-full.nupkg", "packages/FluentTaskScheduler-2.0.2-win-x64-full.nupkg",
+            "packages/FluentTaskScheduler-latest-win-x64-full.nupkg", "packages/Other-1.0.0-win-x64-full.nupkg", "packages/.betaId", "Update.exe");
+
+        DeleteInstalled(2, 0, 1);
+
+        Assert.Equal(["Update.exe", "packages/.betaId", "packages/FluentTaskScheduler-2.0.2-win-x64-full.nupkg", "packages/FluentTaskScheduler-latest-win-x64-full.nupkg", "packages/Other-1.0.0-win-x64-full.nupkg"], Files());
+        Assert.Empty(_failures);
+    }
+
+    [Fact]
+    public void WithoutPackages_ThereIsNothingToClearAway()
+    {
+        DeleteInstalled(2, 0, 1);
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_localAppData.Path));
+        Assert.Empty(_failures);
+    }
+
+    // The version of an assembly has four parts.
+    private void DeleteInstalled(int major, int minor, int build) =>
+        UpdaterFolder.DeleteInstalled(Path.Combine(Folder, "packages"), new AppInfo(new Version(major, minor, build, 0)), (exception, message) => _failures.Add($"{message} {exception.Message}"));
 }

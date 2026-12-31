@@ -34,6 +34,13 @@ public sealed class VelopackUpdater : IUpdater
         && VelopackLocator.Current is { RootAppDir: { } folder, PackagesDir: { } downloads }
         && !downloads.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Clears away what was downloaded for an update that has been installed, see <see cref="UpdaterFolder.DeleteInstalled"/>.</summary>
+    public static void DeleteInstalledPackages(AppInfo app)
+    {
+        if (VelopackLocator.IsCurrentSet && VelopackLocator.Current.PackagesDir is { } packages)
+            UpdaterFolder.DeleteInstalled(packages, app, (exception, problem) => Serilog.Log.Warning(exception, "{Problem}", problem));
+    }
+
     public async Task<string?> DownloadLatestAsync(Action onProgress, CancellationToken cancellation)
     {
         // Velopack cannot be told to stop looking for a release; it is only no longer waited for.

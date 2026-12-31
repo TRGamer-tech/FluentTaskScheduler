@@ -703,6 +703,26 @@ jobs:
             throw "The user's files did not move the way they should have."
           }
 
+      # The package takes 70 MB, and nobody has any use for it once the new version runs.
+      - name: Start the app, which deletes the package it was updated with
+        if: matrix.installed == 'for one user'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:FTS_ROOT "packages\FluentTaskScheduler-$env:VERSION-win-x64-full.nupkg"
+          if (-not (Test-Path $package)) { throw "$package is not there, so nothing shows whether the app deletes it." }
+          $app = Start-Process (Join-Path $env:FTS_ROOT 'current\FluentTaskScheduler.exe') -PassThru
+          $patience = [System.Diagnostics.Stopwatch]::StartNew()
+          while (Test-Path $package) {
+            if ($app.HasExited) { throw "The app ended with exit code $($app.ExitCode)." }
+            if ($patience.Elapsed.TotalSeconds -gt 60) { throw "The app has been running for a minute, and $package is still there." }
+            Start-Sleep 1
+          }
+          "The package was gone after $([int]$patience.Elapsed.TotalSeconds) seconds."
+          $app.Kill()
+          $app.WaitForExit()
+
       # What is moved keeps its access rights, and the new version came out of the user's profile.
       - name: Check that only administrators can change the app
         if: matrix.installed == 'for all users'
