@@ -13,7 +13,7 @@ namespace FluentTaskScheduler.Snoozing;
 /// at a time, and each works in the same order: it writes what is to be, makes Task Scheduler
 /// agree with that, and writes what came of it. Whatever interrupts it, the file tells the next
 /// start what is left to do. A task that this app disabled leaves the record only once it is
-/// known to be enabled again, or gone.
+/// known to be enabled again, or is not to be found; it is then left to its alarm in Windows.
 /// </remarks>
 public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 {
@@ -50,13 +50,21 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     private SnoozeLedger _ledger;
 
     /// <summary>
-    /// The alarms Windows holds, and the tasks that failed to be enabled at that time; null when that is
+    /// The alarms Windows holds, and the tasks that were to stay in the one they had; null when that is
     /// not known. As with the ledger, only the running transition uses it.
     /// </summary>
-    private (ValueList<SnoozeAlarm> Wanted, ValueList<string> Failed)? _setAlarms;
+    private (ValueList<SnoozeAlarm> Wanted, ValueList<string> Kept)? _setAlarms;
 
     /// <summary>Every task this run of the app has had on record: it answers for these, and for no others.</summary>
     private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tasks that were to be enabled or disabled and were not there: deleted, on their way to another
+    /// folder, or out of sight of an app that runs without the administrator rights it had when it
+    /// snoozed them. Their alarm is left alone. It may have those rights, and for a task that is
+    /// gone it has nothing to do.
+    /// </summary>
+    private readonly HashSet<string> _leftToAlarm = new(StringComparer.OrdinalIgnoreCase);
     private volatile SnoozeState _state;
 
     /// <summary>True while something in memory is not in the file yet.</summary>
@@ -130,7 +138,14 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
         Log.Information("The snooze of task {Path} was ended by the user", taskPath);
     });
 
-    public Task TaskMovedAsync(string fromPath, string toPath) => RunAsync(() => FollowMove(_ledger.WithTaskMoved(fromPath, toPath)));
+    public Task TaskMovedAsync(string fromPath, string toPath) => RunAsync(() =>
+    {
+        // Its snooze may have ended while it was on its way, and looked for it at the old path.
+        bool isStillDue = _leftToAlarm.Remove(fromPath) && _ledger.Find(toPath) is null;
+        FollowMove(isStillDue
+            ? _ledger with { Tasks = [.. _ledger.Tasks, new OwnedTask(toPath) { Disabled = true }] }
+            : _ledger.WithTaskMoved(fromPath, toPath));
+    });
 
     public Task FolderMovedAsync(string fromPath, string toPath) => RunAsync(() => FollowMove(_ledger.WithFolderMoved(fromPath, toPath)));
 
@@ -313,6 +328,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     private Dictionary<string, Exception> Apply(SnoozeLedger next, bool mustBeRecorded)
     {
         _known.UnionWith(next.Tasks.Select(task => task.Path));
+        _leftToAlarm.ExceptWith(next.Tasks.Select(task => task.Path));
         if (next != _ledger || _unsaved)
         {
             if (mustBeRecorded)
@@ -366,12 +382,13 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// </summary>
     private void SetAlarms(SnoozeLedger ledger)
     {
-        ValueList<string> failed = ledger.Tasks.Where(task => task.FailedRestore is not null).Select(task => task.Path).ToValueList();
-        var state = (ledger.Alarms(), failed);
+        // A task that no snooze holds is still on the books because it is not enabled yet, or could not be.
+        ValueList<string> kept = ledger.Tasks.Where(task => !task.IsHeld).Select(task => task.Path).Concat(_leftToAlarm).ToValueList();
+        var state = (ledger.Alarms(), kept);
         if (_setAlarms == state) return;
         try
         {
-            _alarms.Set(state.Item1, _known.Except(failed, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            _alarms.Set(state.Item1, _known.Except(kept, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase));
             _setAlarms = state;
         }
         catch (Exception ex)
@@ -423,14 +440,18 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     }
 
     /// <summary>
-    /// Asked after a change to a task failed. A task that is enabled, or gone, needs nothing more
-    /// from this app. One whose state cannot be read is taken to be disabled, so it is not forgotten.
+    /// Asked after a change to a task failed. A task that is enabled needs nothing more from this
+    /// app, and one that is not there is left to its alarm. One whose state cannot be read is taken
+    /// to be disabled, so it is not forgotten.
     /// </summary>
     private bool IsDisabledNow(string path)
     {
         try
         {
-            return _store.GetTask(path) is { IsEnabled: false };
+            if (_store.GetTask(path) is { } task) return !task.IsEnabled;
+
+            _leftToAlarm.Add(path);
+            return false;
         }
         catch (Exception ex)
         {

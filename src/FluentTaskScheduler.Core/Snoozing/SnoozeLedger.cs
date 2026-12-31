@@ -33,7 +33,8 @@ internal sealed record OwnedTask(string Path)
     [JsonIgnore]
     public bool IsToRestore => !IsHeld && FailedRestore is null;
 
-    private bool IsHeld => Window is not null || ByGlobal;
+    [JsonIgnore]
+    public bool IsHeld => Window is not null || ByGlobal;
 }
 
 /// <summary>

@@ -362,6 +362,23 @@ public sealed class TaskSnoozeTests : SnoozeTestBase
         Assert.Equal(new SnoozeState(), snooze.State);
     }
 
+    /// <summary>The service hears of a move only once it is done. By then it has looked for the task at its old path.</summary>
+    [Fact]
+    public async Task ATaskThatIsBeingMovedWhenItsSnoozeEnds_IsReEnabledWhereItIsNow()
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(60));
+
+        Store.Move(Backup, @"\Archive\Backup");
+        AdvanceMinutes(60);
+        await snooze.TaskMovedAsync(Backup, @"\Archive\Backup");
+
+        Assert.True(Store.IsEnabled(@"\Archive\Backup"));
+        Assert.Equal(new SnoozeState(), snooze.State);
+        Assert.Empty(Alarms.Current);
+    }
+
     [Fact]
     public async Task TheMoveOfATaskThatIsNotSnoozed_ChangesNothing()
     {

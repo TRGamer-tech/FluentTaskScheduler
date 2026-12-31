@@ -201,6 +201,103 @@ public sealed class SnoozeAlarmTests : SnoozeTestBase
         Assert.Empty(Alarms.Current);
     }
 
+    /// <summary>
+    /// A task that was snoozed as administrator can look deleted to the app without those rights.
+    /// The alarm has them, and for a task that is really gone it has nothing to do.
+    /// </summary>
+    [Fact]
+    public async Task ATaskThatIsNotFoundWhenItsSnoozeEnds_StaysInItsAlarm()
+    {
+        Store.Add(Backup).Add(Weekly);
+        SuspendTriggers();
+        var snooze = await StartedService();
+        await snooze.SnoozeAllAsync(After(30));
+        Store.Delete(Weekly);
+
+        AdvanceMinutes(30);
+        Assert.True(Store.IsEnabled(Backup));
+        Assert.Equal([At(30, Weekly)], Alarms.Current);
+
+        // Nor do the next changes take it out, as long as the task is not there.
+        await snooze.SnoozeTaskAsync(Backup, After(60));
+        await snooze.ResumeTaskAsync(Backup);
+        Assert.Equal([At(30, Weekly)], Alarms.Current);
+
+        Store.Add(Weekly);
+        await snooze.SnoozeTaskAsync(Weekly, After(60));
+        Assert.Equal([At(90, Weekly)], Alarms.Current);
+        AdvanceMinutes(60);
+        Assert.Empty(Alarms.Current);
+    }
+
+    [Fact]
+    public async Task ATaskThatIsNotFoundWhenTheSnoozeIsEndedEarly_StaysInItsAlarm()
+    {
+        Store.Add(Backup).Add(Weekly);
+        SuspendTriggers();
+        var snooze = await StartedService();
+        await snooze.SnoozeAllAsync(After(30));
+        Store.Delete(Weekly);
+
+        await snooze.ResumeAllAsync();
+
+        Assert.Equal([At(30, Weekly)], Alarms.Current);
+    }
+
+    /// <summary>The app starts with Windows, without the rights it had when it snoozed the tasks, and is faster than the alarm.</summary>
+    [Fact]
+    public async Task ATaskThatIsNotFoundAtTheNextStart_StaysInItsAlarm()
+    {
+        Store.Add(Backup).Add(Weekly);
+        SuspendTriggers();
+        var before = await StartedService();
+        await before.SnoozeAllAsync(SnoozeEnd.AtRestart);
+        before.Dispose();
+        Store.Delete(Weekly);
+        Session.Id = "session-2";
+
+        await StartedService();
+
+        Assert.True(Store.IsEnabled(Backup));
+        Assert.Equal([AtSignIn(Weekly)], Alarms.Current);
+    }
+
+    /// <summary>The alarms are set before the tasks are changed, and only then does it show that one cannot be enabled.</summary>
+    [Fact]
+    public async Task ATaskThatANewSnoozeLeavesOut_StaysInItsAlarm_UntilItIsEnabled()
+    {
+        Store.Add(Backup).Add(Weekly);
+        SuspendTriggers();
+        var snooze = await StartedService();
+        await snooze.SnoozeAllAsync(After(30));
+        Store.Protected.Add(Backup);
+
+        Settings.Update(settings => settings with { SnoozeSuspendsScheduledTasks = false });
+        await snooze.SnoozeAllAsync(After(60));
+
+        Assert.True(Store.IsEnabled(Weekly));
+        Assert.Equal(Backup, Assert.Single(snooze.State.PendingRestores).TaskPath);
+        Assert.Equal([At(30, Backup)], Alarms.Current);
+    }
+
+    /// <summary>The app died while it disabled the tasks, so that its record does not say which of them it got to.</summary>
+    [Fact]
+    public async Task ATaskThatIsNotFoundWhenAnInterruptedSnoozeIsFinished_StaysInItsAlarm()
+    {
+        Store.Add(Backup).Add(Weekly);
+        SuspendTriggers();
+        var before = await StartedService();
+        var left = DieAtChange(2);
+        await before.SnoozeAllAsync(After(30));
+        before.Dispose();
+        Assert.False(left.Store.IsEnabled(Backup));
+        left.Store.Delete(Backup);
+
+        await NewService(left.Folder, left.Store).StartAsync();
+
+        Assert.Equal([At(30, Weekly, Backup)], Alarms.Current);
+    }
+
     /// <summary>The alarm is then the only thing left that knows of the disabled task.</summary>
     [Fact]
     public async Task IfTheRecordOfASnoozeIsLost_ItsAlarmStays_NextToNewOnes()
