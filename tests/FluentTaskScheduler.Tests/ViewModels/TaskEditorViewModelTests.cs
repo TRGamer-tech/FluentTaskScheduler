@@ -353,6 +353,20 @@ public sealed class TaskEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ASnoozeThatEndsWhileItsTaskIsEdited_LeavesTheTaskEnabled()
+    {
+        TaskDraft snoozed = new() { Name = "Nightly", Enabled = false, Actions = [new ActionDraft { SourceIndex = 0, Path = "robocopy.exe" }] };
+        _store.Add(@"\Jobs\Nightly", enabled: false, snoozed);
+        var editor = Edit(snoozed);
+        _store.SetEnabled(@"\Jobs\Nightly", true);
+
+        editor.Description = "Copies the day's work";
+        Assert.True(await editor.SaveAsync(), editor.Problems);
+
+        Assert.Equal(snoozed with { Description = "Copies the day's work", Enabled = true }, _store.Load(@"\Jobs\Nightly"));
+    }
+
+    [Fact]
     public async Task WhatIsMissing_IsListed_AndNothingIsSaved()
     {
         var editor = Edit(new TaskDraft(), path: null);
@@ -623,6 +637,7 @@ public sealed class TaskEditorSaveFailureTests : IDisposable
             "Editor.Error.NameTaken" => "{0} is taken",
             "Tasks.Error.Gone" => "{0} is gone",
             "Tasks.Error.Duplicated" => "{0} and {1} both exist",
+            "Editor.Error.ChangedElsewhere" => "changed elsewhere",
             _ => null
         });
         _settings = new SettingsStore(_folder.Paths, _time);
@@ -661,6 +676,20 @@ public sealed class TaskEditorSaveFailureTests : IDisposable
         Assert.False(await editor.SaveAsync());
 
         Assert.Equal("Nightly is gone", editor.Problems);
+    }
+
+    [Fact]
+    public async Task ActionsThatWereAlsoChangedElsewhere_AreNotOverwritten()
+    {
+        var editor = Edit("Nightly", @"\Jobs\Nightly");
+        var elsewhere = new TaskDraft { Actions = [new ActionDraft { SourceIndex = 0, Path = "weekly.exe" }] };
+        _store.Add(@"\Jobs\Nightly", draft: elsewhere);
+        editor.SelectedAction!.Path = "monthly.exe";
+
+        Assert.False(await editor.SaveAsync());
+
+        Assert.Equal("changed elsewhere", editor.Problems);
+        Assert.Equal(elsewhere.Actions, _store.Load(@"\Jobs\Nightly").Actions);
     }
 
     [Fact]

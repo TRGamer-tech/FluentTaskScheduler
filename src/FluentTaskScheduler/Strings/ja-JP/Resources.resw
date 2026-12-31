@@ -804,6 +804,7 @@
   <data name="Library.CreateTaskFromScriptFormat" xml:space="preserve"><value>スクリプト「{0}」からタスクを作成</value></data>
   <data name="Library.EditScriptFormat" xml:space="preserve"><value>スクリプト「{0}」を編集</value></data>
   <data name="Library.DeleteScriptFormat" xml:space="preserve"><value>スクリプト「{0}」を削除</value></data>
+  <data name="Editor.Error.ChangedElsewhere" xml:space="preserve"><value>このタスクのトリガーまたは操作は、タスクを開いた後にほかで変更されました。キャンセルし、タスクをもう一度開いて編集してください。</value></data>
   <data name="Editor.Error.NameTaken" xml:space="preserve"><value>このフォルダーには「{0}」という名前のタスクが既にあります。別の名前を選んでください。</value></data>
   <data name="Editor.Trigger.EveryNWeeks" xml:space="preserve"><value>{0} 週ごと</value></data>
   <data name="Templates.Category.Maintenance" xml:space="preserve"><value>メンテナンス</value></data>

@@ -117,12 +117,13 @@ public sealed class TaskStore : ITaskStore
         }
     }
 
-    public string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null)
+    public string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null, TaskDraft? loaded = null)
     {
         using var service = Open();
 
         ScheduledTask? original = originalPath is null ? null : Find(service, originalPath);
         TaskDraft? baseline = original is null ? null : TaskDraftReader.Read(original);
+        if (baseline is not null && loaded is not null) draft = draft.Onto(now: baseline, loaded);
         TaskDefinition definition = original?.Definition ?? service.NewTask();
         TaskDraftWriter.Apply(draft, baseline, definition);
 

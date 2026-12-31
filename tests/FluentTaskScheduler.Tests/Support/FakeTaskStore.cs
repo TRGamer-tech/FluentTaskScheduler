@@ -119,8 +119,9 @@ public sealed class FakeTaskStore : ITaskStore
     public CompletionActions GetCompletionActions(string path) =>
         _tasks.TryGetValue(path, out var draft) ? draft.CompletionActions : CompletionActions.None;
 
-    public string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null)
+    public string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null, TaskDraft? loaded = null)
     {
+        if (originalPath is not null && loaded is not null && _tasks.TryGetValue(originalPath, out TaskDraft? now)) draft = draft.Onto(now, loaded);
         string path = folderPath.TrimEnd('\\') + "\\" + draft.Name;
         bool sameTask = string.Equals(originalPath, path, StringComparison.OrdinalIgnoreCase);
         if (!sameTask && _tasks.ContainsKey(path)) throw new TaskExistsException(path);

@@ -805,6 +805,7 @@
   <data name="Library.CreateTaskFromScriptFormat" xml:space="preserve"><value>从脚本“{0}”创建任务</value></data>
   <data name="Library.EditScriptFormat" xml:space="preserve"><value>编辑脚本“{0}”</value></data>
   <data name="Library.DeleteScriptFormat" xml:space="preserve"><value>删除脚本“{0}”</value></data>
+  <data name="Editor.Error.ChangedElsewhere" xml:space="preserve"><value>打开此任务后，它的触发器或操作已在别处更改。请取消，然后重新打开该任务进行编辑。</value></data>
   <data name="Editor.Error.NameTaken" xml:space="preserve"><value>此文件夹中已有名为“{0}”的任务。请选择其他名称。</value></data>
   <data name="Editor.Trigger.EveryNWeeks" xml:space="preserve"><value>每 {0} 周</value></data>
   <data name="Templates.Category.Maintenance" xml:space="preserve"><value>维护</value></data>

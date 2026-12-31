@@ -109,8 +109,8 @@ public sealed record TriggerDraft
 /// <summary>
 /// Everything the task editor can show and change about a task, as an immutable snapshot.
 /// A draft is read from a task (<see cref="TaskDraftReader"/>), edited through copies, and written
-/// back by comparing it with the snapshot it started from (<see cref="TaskDraftWriter"/>), so
-/// anything the user did not touch stays exactly as Task Scheduler had it.
+/// back by comparing it with the snapshot it started from (<see cref="Onto"/>, <see cref="TaskDraftWriter"/>),
+/// so anything the user did not touch stays exactly as Task Scheduler has it.
 /// The defaults are those of a task newly created in this app.
 /// </summary>
 public sealed record TaskDraft
@@ -158,4 +158,57 @@ public sealed record TaskDraft
 
     public ValueList<TriggerDraft> Triggers { get; init; } = [];
     public ValueList<ActionDraft> Actions { get; init; } = [];
+
+    /// <summary>
+    /// What this draft changes about the task it was made from, <paramref name="loaded"/>, done to
+    /// the task as it is <paramref name="now"/>. Whatever the draft leaves alone is taken from there.
+    /// </summary>
+    /// <exception cref="TaskChangedException">
+    /// The triggers, or the actions, are different on both sides. A draft refers to those that were
+    /// there by their position (<see cref="TriggerDraft.SourceIndex"/>), so two changed lists cannot be made one.
+    /// </exception>
+    public TaskDraft Onto(TaskDraft now, TaskDraft loaded)
+    {
+        static T Pick<T>(T mine, T before, T theirs) => EqualityComparer<T>.Default.Equals(mine, before) ? theirs : mine;
+        static bool Clash<T>(ValueList<T> mine, ValueList<T> before, ValueList<T> theirs) => !mine.Equals(before) && !theirs.Equals(before) && !mine.Equals(theirs);
+
+        if (Clash(Triggers, loaded.Triggers, now.Triggers) || Clash(Actions, loaded.Actions, now.Actions)) throw new TaskChangedException(loaded.Name);
+
+        // The name is only there to be shown for the id.
+        var (networkId, networkName) = Pick((NetworkId, NetworkName), (loaded.NetworkId, loaded.NetworkName), (now.NetworkId, now.NetworkName));
+
+        return new TaskDraft
+        {
+            Name = Pick(Name, loaded.Name, now.Name),
+            Description = Pick(Description, loaded.Description, now.Description),
+            Author = Pick(Author, loaded.Author, now.Author),
+            Category = Pick(Category, loaded.Category, now.Category),
+            Tags = Pick(Tags, loaded.Tags, now.Tags),
+            CompletionActions = Pick(CompletionActions, loaded.CompletionActions, now.CompletionActions),
+            Enabled = Pick(Enabled, loaded.Enabled, now.Enabled),
+            Hidden = Pick(Hidden, loaded.Hidden, now.Hidden),
+            Account = Pick(Account, loaded.Account, now.Account),
+            HighestPrivileges = Pick(HighestPrivileges, loaded.HighestPrivileges, now.HighestPrivileges),
+            StoresPassword = Pick(StoresPassword, loaded.StoresPassword, now.StoresPassword),
+            RunOnlyIfIdle = Pick(RunOnlyIfIdle, loaded.RunOnlyIfIdle, now.RunOnlyIfIdle),
+            IdleDuration = Pick(IdleDuration, loaded.IdleDuration, now.IdleDuration),
+            StopOnIdleEnd = Pick(StopOnIdleEnd, loaded.StopOnIdleEnd, now.StopOnIdleEnd),
+            RunOnlyOnAcPower = Pick(RunOnlyOnAcPower, loaded.RunOnlyOnAcPower, now.RunOnlyOnAcPower),
+            StopOnBattery = Pick(StopOnBattery, loaded.StopOnBattery, now.StopOnBattery),
+            RunOnlyIfNetwork = Pick(RunOnlyIfNetwork, loaded.RunOnlyIfNetwork, now.RunOnlyIfNetwork),
+            NetworkId = networkId,
+            NetworkName = networkName,
+            WakeToRun = Pick(WakeToRun, loaded.WakeToRun, now.WakeToRun),
+            ExecutionTimeLimit = Pick(ExecutionTimeLimit, loaded.ExecutionTimeLimit, now.ExecutionTimeLimit),
+            RunIfMissed = Pick(RunIfMissed, loaded.RunIfMissed, now.RunIfMissed),
+            MultipleInstances = Pick(MultipleInstances, loaded.MultipleInstances, now.MultipleInstances),
+            Priority = Pick(Priority, loaded.Priority, now.Priority),
+            DeleteWhenExpired = Pick(DeleteWhenExpired, loaded.DeleteWhenExpired, now.DeleteWhenExpired),
+            AllowHardTerminate = Pick(AllowHardTerminate, loaded.AllowHardTerminate, now.AllowHardTerminate),
+            RestartCount = Pick(RestartCount, loaded.RestartCount, now.RestartCount),
+            RestartInterval = Pick(RestartInterval, loaded.RestartInterval, now.RestartInterval),
+            Triggers = Pick(Triggers, loaded.Triggers, now.Triggers),
+            Actions = Pick(Actions, loaded.Actions, now.Actions)
+        };
+    }
 }

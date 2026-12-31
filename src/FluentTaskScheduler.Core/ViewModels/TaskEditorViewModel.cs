@@ -343,7 +343,7 @@ public sealed partial class TaskEditorViewModel : ObservableObject
         try
         {
             string? password = NeedsPassword ? Password : null;
-            savedPath = await Task.Run(() => _store.Save(draft, _folderPath, _originalPath, password));
+            savedPath = await Task.Run(() => _store.Save(draft, _folderPath, _originalPath, password, _source));
         }
         catch (TaskAccessDeniedException)
         {
@@ -358,6 +358,11 @@ public sealed partial class TaskEditorViewModel : ObservableObject
         catch (TaskExistsException)
         {
             Problems = Loc.Format("Editor.Error.NameTaken", draft.Name);
+            return false;
+        }
+        catch (TaskChangedException)
+        {
+            Problems = Loc.Get("Editor.Error.ChangedElsewhere");
             return false;
         }
         catch (TaskNotFoundException)

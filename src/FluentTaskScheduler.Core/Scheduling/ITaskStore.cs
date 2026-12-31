@@ -35,11 +35,17 @@ public interface ITaskStore
     /// <paramref name="originalPath"/> when one is given. Renaming is saving under a new name.
     /// </summary>
     /// <param name="password">The password of the task's account; only needed when Windows stores one for the task.</param>
+    /// <param name="loaded">
+    /// The task as <see cref="Load"/> returned it, when the draft was made from that some time ago.
+    /// Only what the draft changes about it is written, and the rest stays as it is by now: a snooze
+    /// may have ended meanwhile, or another program may have changed the task.
+    /// </param>
     /// <returns>The path of the saved task.</returns>
+    /// <exception cref="TaskChangedException">The draft changes the triggers or the actions, and since <paramref name="loaded"/> something else did too.</exception>
     /// <exception cref="TaskExistsException">A new task, or a task renamed, would take the place of another task.</exception>
     /// <exception cref="TaskAccessDeniedException">Windows refused the change; for a rename this includes removing the task under its old name.</exception>
     /// <exception cref="TaskDuplicatedException">A rename could neither remove the task under its old name nor take back the new copy.</exception>
-    string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null);
+    string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null, TaskDraft? loaded = null);
 
     void SetEnabled(string path, bool enabled);
 
@@ -123,6 +129,12 @@ public sealed class TaskAccessDeniedException : Exception
 {
     public string Path { get; }
     public TaskAccessDeniedException(string path, Exception inner) : base($"Access to the task '{path}' was denied.", inner) => Path = path;
+}
+
+/// <summary>The triggers or the actions of a task were changed here and, since it was loaded, elsewhere as well.</summary>
+public sealed class TaskChangedException : InvalidOperationException
+{
+    public TaskChangedException(string name) : base($"The triggers or actions of the task '{name}' were changed elsewhere since it was loaded.") { }
 }
 
 /// <summary>The task's account could not be used: its password is missing or wrong, or the account does not exist.</summary>

@@ -165,6 +165,37 @@ public class TaskStoreTests
     }
 
     [SkippableFact]
+    public void WhatChangedSinceTheTaskWasLoaded_AndTheDraftLeavesAlone_StaysAsItIsNow()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        string path = _store.Save(NewDraft("Snoozed") with { Enabled = false }, sandbox.FolderPath);
+        TaskDraft loaded = _store.Load(path);
+
+        _store.SetEnabled(path, true); // the snooze ends
+        _store.Save(loaded with { Enabled = true, WakeToRun = true, Triggers = [] }, sandbox.FolderPath, path);
+        _store.Save(loaded with { Description = "New text" }, sandbox.FolderPath, path, loaded: loaded);
+
+        Assert.Equal(loaded with { Description = "New text", Enabled = true, WakeToRun = true, Triggers = [] }, _store.Load(path));
+    }
+
+    [SkippableFact]
+    public void TriggersThatWereAlsoChangedElsewhere_AreNotOverwritten()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        string path = _store.Save(NewDraft("Contested"), sandbox.FolderPath);
+        TaskDraft loaded = _store.Load(path);
+        _store.Save(loaded with { Triggers = [loaded.Triggers[0] with { DaysInterval = 2 }] }, sandbox.FolderPath, path);
+        string before = _store.Export(path);
+
+        TaskDraft mine = loaded with { Triggers = [loaded.Triggers[0] with { DaysInterval = 3 }] };
+        Assert.Throws<TaskChangedException>(() => _store.Save(mine, sandbox.FolderPath, path, loaded: loaded));
+
+        Assert.Equal(before, _store.Export(path));
+    }
+
+    [SkippableFact]
     public void ANewTask_NeverReplacesATaskOfTheSameName()
     {
         Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
