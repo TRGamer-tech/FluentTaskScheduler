@@ -179,22 +179,43 @@ public sealed partial class ShellPage : Page, IShellNavigator
         Show(tag);
     }
 
-    private void Folders_FolderChosen(object? sender, EventArgs e) => ShowTaskList();
+    private void Folders_FolderChosen(object? sender, EventArgs e)
+    {
+        ShowTaskList();
+        // In a narrow window the open pane lies over the list. It closes by itself for its own
+        // entries, which the folders are not. The tree goes with it, so it first gets to finish
+        // what it does about the click.
+        if (NavView.DisplayMode != NavigationViewDisplayMode.Expanded) DispatcherQueue.TryEnqueue(ClosePane);
+    }
 
-    // The list also falls back to all tasks by itself: when the folder it shows is gone, or to show
-    // a task of another folder. The pane's entry for all tasks is then selected as well.
+    /// <summary>
+    /// Closes the pane the way a click next to it does, through the split view that holds it. Told to
+    /// do so itself, the navigation view would take the pane for one that the user wants closed, and
+    /// would not open it again once the window is wide enough.
+    /// </summary>
+    private void ClosePane()
+    {
+        DependencyObject? holder = Folders;
+        while (holder is not (null or SplitView)) holder = VisualTreeHelper.GetParent(holder);
+        if (holder is SplitView pane) pane.IsPaneOpen = false;
+    }
+
+    // The list also changes to another folder, or to all tasks, without a click in the pane: with the
+    // arrow keys in the tree, when the folder it shows is gone, or to show a task of another folder.
     private void Tasks_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TasksViewModel.FolderPath) && _tasks.FolderPath is null && CurrentPage == "Tasks") SelectInPane(NavAllTasks);
+        if (e.PropertyName == nameof(TasksViewModel.FolderPath) && CurrentPage == "Tasks") SelectAllTasksOrNoneInPane();
     }
 
     /// <summary>Shows the task list as it is, with the tasks of one folder or of all, and the pane in step with it.</summary>
     private void ShowTaskList()
     {
-        // The task list of one folder is no entry of the pane; none of them is selected then.
-        SelectInPane(_tasks.FolderPath is null ? NavAllTasks : null);
+        SelectAllTasksOrNoneInPane();
         Show("Tasks");
     }
+
+    // The task list of one folder is no entry of the pane; none of them is selected then.
+    private void SelectAllTasksOrNoneInPane() => SelectInPane(_tasks.FolderPath is null ? NavAllTasks : null);
 
     /// <summary>Selects an entry of the pane, or none, as the shell's doing rather than the user's.</summary>
     private void SelectInPane(NavigationViewItem? item)
