@@ -577,7 +577,7 @@ Restart now to apply the update?</value></data>
   <data name="Editor.Ph.NoDelay" xml:space="preserve"><value>empty: no delay</value></data>
   <data name="Editor.Account.Keep" xml:space="preserve"><value>Keep running as {0}</value></data>
   <data name="Editor.Account.Password" xml:space="preserve"><value>Password</value></data>
-  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>Windows stores a password for this task and asks for it again whenever the task is changed.</value></data>
+  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>Windows asks for the password of this account whenever the task is changed.</value></data>
   <data name="Editor.NeedsElevation" xml:space="preserve"><value>This needs administrator rights. Restart the app as administrator first.</value></data>
   <data name="Editor.AllFiles" xml:space="preserve"><value>All files</value></data>
   <data name="Editor.CompletionActions.Add" xml:space="preserve"><value>Add</value></data>

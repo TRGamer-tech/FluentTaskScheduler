@@ -578,7 +578,7 @@
   <data name="Editor.Ph.NoDelay" xml:space="preserve"><value>留空：不延迟</value></data>
   <data name="Editor.Account.Keep" xml:space="preserve"><value>继续以 {0} 身份运行</value></data>
   <data name="Editor.Account.Password" xml:space="preserve"><value>密码</value></data>
-  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>Windows 为此任务保存了密码，每次更改任务时都会要求重新输入。</value></data>
+  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>每次更改任务时，Windows 都会要求输入此帐户的密码。</value></data>
   <data name="Editor.NeedsElevation" xml:space="preserve"><value>此操作需要管理员权限。请先以管理员身份重新启动应用。</value></data>
   <data name="Editor.AllFiles" xml:space="preserve"><value>所有文件</value></data>
   <data name="Editor.CompletionActions.Add" xml:space="preserve"><value>添加</value></data>

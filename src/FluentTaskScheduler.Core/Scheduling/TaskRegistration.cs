@@ -25,11 +25,16 @@ internal static class TaskRegistration
     };
 
     /// <summary>
-    /// True for the logon types Windows keeps the account's password for, which it wants again
-    /// whenever the task is registered. A task that runs whether or not its user is logged on
-    /// without storing a password (S4U) is not one of them.
+    /// Whether Windows wants the password of the account whenever the task is registered. It does if
+    /// it keeps that password for the task. For a task that runs whether or not its user is logged on
+    /// without storing one (S4U), it does if the user is somebody else, and no administrator is exempt.
     /// </summary>
-    public static bool StoresPassword(TaskLogonType logonType) => logonType is TaskLogonType.Password or TaskLogonType.InteractiveTokenOrPassword;
+    public static bool NeedsPassword(TaskLogonType logonType, TaskAccount account) => logonType switch
+    {
+        TaskLogonType.Password or TaskLogonType.InteractiveTokenOrPassword => true,
+        TaskLogonType.S4U => account != TaskAccount.CurrentUser,
+        _ => false
+    };
 
     /// <param name="creation">
     /// <see cref="TaskCreation.Create"/> for a task that must not take the place of another one,

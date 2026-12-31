@@ -577,7 +577,7 @@
   <data name="Editor.Ph.NoDelay" xml:space="preserve"><value>空欄: 遅延なし</value></data>
   <data name="Editor.Account.Keep" xml:space="preserve"><value>引き続き {0} として実行</value></data>
   <data name="Editor.Account.Password" xml:space="preserve"><value>パスワード</value></data>
-  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>このタスクにはパスワードが保存されており、タスクを変更するたびに Windows が再入力を求めます。</value></data>
+  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>タスクを変更するたびに、Windows がこのアカウントのパスワードの入力を求めます。</value></data>
   <data name="Editor.NeedsElevation" xml:space="preserve"><value>この操作には管理者権限が必要です。先にアプリを管理者として再起動してください。</value></data>
   <data name="Editor.AllFiles" xml:space="preserve"><value>すべてのファイル</value></data>
   <data name="Editor.CompletionActions.Add" xml:space="preserve"><value>追加</value></data>

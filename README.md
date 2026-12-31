@@ -148,7 +148,8 @@ out with a daily trigger at the next full hour.
   it to be ended by force.
 - **Account**: run as you, as another user or as SYSTEM. A task set up here for a user runs while
   that user is signed in. A task for which Windows keeps a password asks for it again when it is
-  saved.
+  saved. So does another user's task that runs without a stored password while that user is signed
+  out.
 - **Completion actions**: start other tasks when this one succeeds (exit code 0) or ends any other
   way. The app carries them out while it runs and Windows records task history. No task is started
   twice in one chain, and completion actions start a task at most 20 times in 10 minutes.

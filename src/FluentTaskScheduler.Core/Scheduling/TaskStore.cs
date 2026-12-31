@@ -254,9 +254,9 @@ public sealed class TaskStore : ITaskStore
         var principal = definition.Principal;
         string id = principal.LogonType == TaskLogonType.Group ? principal.GroupId ?? "" : principal.UserId ?? "";
 
-        // Read the way the editor reads a task, so the two agree on the account and on whether
-        // Windows keeps a password for it. (The library's RequiresPassword also says yes for "do
-        // not store password", S4U, whenever the account is not the current user's own name.)
+        // Read the way the editor reads a task, so the two agree on the account and on whether its
+        // password is needed. (The library's RequiresPassword compares names, and does not know the
+        // current user by the SID an exported task has.)
         TaskDraft task = TaskDraftReader.Read(definition);
         return new TaskImportInfo(
             task.Account,
@@ -278,7 +278,7 @@ public sealed class TaskStore : ITaskStore
         if (options.HighestPrivileges is bool highest)
             principal.RunLevel = highest ? TaskRunLevel.Highest : TaskRunLevel.LUA;
 
-        string? userId;
+        string? userId, password = null;
         TaskLogonType logonType;
         if (options.Account is { } account)
         {
@@ -288,11 +288,12 @@ public sealed class TaskStore : ITaskStore
         }
         else
         {
-            (userId, logonType) = TaskRegistration.Keeping(principal, TaskAccounts.Of(definition));
+            account = TaskAccounts.Of(definition);
+            (userId, logonType) = TaskRegistration.Keeping(principal, account);
+            if (TaskRegistration.NeedsPassword(logonType, account)) password = options.Password;
         }
 
         var folder = TaskPaths.GetOrCreateFolder(service, options.FolderPath);
-        string? password = TaskRegistration.StoresPassword(logonType) ? options.Password : null;
         return TaskRegistration.Register(folder, options.Name, definition, userId, password, logonType, TaskCreation.Create).Path;
     }
 

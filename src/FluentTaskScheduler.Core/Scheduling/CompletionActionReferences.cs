@@ -26,10 +26,7 @@ public static class CompletionActionReferences
     /// where they are after <paramref name="moves"/>. Only the task's description is written,
     /// which is where they are kept; the task keeps its account.
     /// </summary>
-    /// <returns>
-    /// False, with nothing changed, for a task Windows keeps the password of its account for: it
-    /// cannot be saved without that password.
-    /// </returns>
+    /// <returns>False, with nothing changed, for a task that cannot be saved without the password of its account.</returns>
     /// <exception cref="TaskNotFoundException">There is no task at <paramref name="path"/>.</exception>
     /// <exception cref="TaskAccessDeniedException">Windows refused the change.</exception>
     public static bool Follow(ITaskStore store, string path, IReadOnlyList<TaskMove> moves)

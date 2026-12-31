@@ -15,6 +15,7 @@ internal static class TaskDraftReader
         var metadata = TaskMetadata.Split(definition.RegistrationInfo.Description);
         var settings = definition.Settings;
         var principal = definition.Principal;
+        var account = TaskAccounts.Of(definition);
 
         return new TaskDraft
         {
@@ -26,9 +27,9 @@ internal static class TaskDraftReader
             Enabled = settings.Enabled,
             Hidden = settings.Hidden,
 
-            Account = TaskAccounts.Of(definition),
+            Account = account,
             HighestPrivileges = principal.RunLevel == TaskRunLevel.Highest,
-            StoresPassword = TaskRegistration.StoresPassword(principal.LogonType),
+            StoresPassword = TaskRegistration.NeedsPassword(principal.LogonType, account),
 
             RunOnlyIfIdle = settings.RunOnlyIfIdle,
             IdleDuration = settings.IdleSettings.IdleDuration,

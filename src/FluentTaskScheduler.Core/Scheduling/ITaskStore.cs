@@ -36,7 +36,7 @@ public interface ITaskStore
     /// Creates a task in <paramref name="folderPath"/>, or changes the task at
     /// <paramref name="originalPath"/> when one is given. Renaming is saving under a new name.
     /// </summary>
-    /// <param name="password">The password of the task's account; only needed when Windows stores one for the task.</param>
+    /// <param name="password">The password of the task's account; only needed when <see cref="TaskDraft.StoresPassword"/> says so.</param>
     /// <param name="loaded">
     /// The task as <see cref="Load"/> returned it, when the draft was made from that some time ago.
     /// Only what the draft changes about it is written, and the rest stays as it is by now: a snooze
@@ -92,7 +92,7 @@ public sealed record TaskImportInfo(TaskAccount Account, bool AccountExistsHere,
 /// <param name="Name">Name to give the task.</param>
 /// <param name="Account">The account to run it as; null keeps the one in the file.</param>
 /// <param name="HighestPrivileges">Whether it runs elevated; null keeps what the file says.</param>
-/// <param name="Password">Password of the account, when the task stores one.</param>
+/// <param name="Password">Password of the account, when the task needs it.</param>
 public sealed record TaskImportOptions(string FolderPath, string Name, TaskAccount? Account = null, bool? HighestPrivileges = null, string? Password = null);
 
 /// <summary>There is no task at the given path (any more).</summary>

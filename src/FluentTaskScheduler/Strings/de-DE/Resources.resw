@@ -577,7 +577,7 @@ Jetzt neu starten, um das Update zu installieren?</value></data>
   <data name="Editor.Ph.NoDelay" xml:space="preserve"><value>leer: keine Verzögerung</value></data>
   <data name="Editor.Account.Keep" xml:space="preserve"><value>Weiter als {0} ausführen</value></data>
   <data name="Editor.Account.Password" xml:space="preserve"><value>Kennwort</value></data>
-  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>Windows speichert für diese Aufgabe ein Kennwort und fragt es bei jeder Änderung erneut ab.</value></data>
+  <data name="Editor.Account.PasswordHint" xml:space="preserve"><value>Windows fragt bei jeder Änderung der Aufgabe das Kennwort dieses Kontos ab.</value></data>
   <data name="Editor.NeedsElevation" xml:space="preserve"><value>Dafür sind Administratorrechte nötig. Starte die App zuerst als Administrator neu.</value></data>
   <data name="Editor.AllFiles" xml:space="preserve"><value>Alle Dateien</value></data>
   <data name="Editor.CompletionActions.Add" xml:space="preserve"><value>Hinzufügen</value></data>

@@ -128,8 +128,8 @@ public sealed record TaskDraft
     public bool HighestPrivileges { get; init; }
 
     /// <summary>
-    /// True when Windows stores a password for the task's account. Such a task can only be
-    /// saved again together with that password.
+    /// True when the task can only be saved again together with the password of its account: Windows
+    /// stores it for the task, or wants it because the task runs for another user without it.
     /// </summary>
     public bool StoresPassword { get; init; }
 

@@ -458,36 +458,52 @@ public class TaskStoreTests
         // pretend the save worked.
         Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
         using var sandbox = new SchedulerSandbox();
-        string user = "ftstest" + Guid.NewGuid().ToString("N")[..5];
-        string password = "Ft5!" + Guid.NewGuid().ToString("N")[..9]; // net.exe asks for confirmation above 14 characters
-        _out.WriteLine(Run("net.exe", $"user {user} {password} /add"));
-        try
-        {
-            var task = sandbox.Folder.RegisterTaskDefinition("Stored", SampleTasks.Simple(sandbox.Service), TaskCreation.CreateOrUpdate, user, password, TaskLogonType.Password);
-            var draft = _store.Load(task.Path);
-            Assert.True(draft.StoresPassword);
-            Assert.Equal(TaskAccountKind.User, draft.Account.Kind);
-            Assert.Equal($@"{Environment.MachineName}\{user}", draft.Account.Name, ignoreCase: true);
+        using var user = new TemporaryUser();
 
-            Assert.Throws<TaskAccountException>(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path));
-            Assert.Throws<TaskAccountException>(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path, "not the password"));
-            Assert.False(_store.Load(task.Path).Hidden);
+        var task = sandbox.Folder.RegisterTaskDefinition("Stored", SampleTasks.Simple(sandbox.Service), TaskCreation.CreateOrUpdate, user.Name, user.Password, TaskLogonType.Password);
+        var draft = _store.Load(task.Path);
+        Assert.True(draft.StoresPassword);
+        Assert.Equal(TaskAccountKind.User, draft.Account.Kind);
+        Assert.Equal($@"{Environment.MachineName}\{user.Name}", draft.Account.Name, ignoreCase: true);
 
-            _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path, password);
+        Assert.Throws<TaskAccountException>(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path));
+        Assert.Throws<TaskAccountException>(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path, "not the password"));
+        Assert.False(_store.Load(task.Path).Hidden);
 
-            var saved = _store.Load(task.Path);
-            Assert.True(saved.Hidden);
-            Assert.True(saved.StoresPassword);
-            Assert.Equal(TaskLogonType.Password, sandbox.Service.GetTask(task.Path).Definition.Principal.LogonType);
+        _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path, user.Password);
 
-            // Enabling and disabling does not re-register the task, so it needs no password.
-            _store.SetEnabled(task.Path, false);
-            Assert.False(_store.Load(task.Path).Enabled);
-        }
-        finally
-        {
-            _out.WriteLine(Run("net.exe", $"user {user} /delete"));
-        }
+        var saved = _store.Load(task.Path);
+        Assert.True(saved.Hidden);
+        Assert.True(saved.StoresPassword);
+        Assert.Equal(TaskLogonType.Password, sandbox.Service.GetTask(task.Path).Definition.Principal.LogonType);
+
+        // Enabling and disabling does not re-register the task, so it needs no password.
+        _store.SetEnabled(task.Path, false);
+        Assert.False(_store.Load(task.Path).Enabled);
+    }
+
+    [SkippableFact]
+    public void ATaskOfAnotherUserWithoutAStoredPassword_CanOnlyBeSavedWithTheirPassword()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, "needs an elevated token");
+        using var sandbox = new SchedulerSandbox();
+        using var user = new TemporaryUser();
+
+        var task = sandbox.Folder.RegisterTaskDefinition("S4U", SampleTasks.Simple(sandbox.Service), TaskCreation.CreateOrUpdate, user.Name, user.Password, TaskLogonType.S4U);
+        var draft = _store.Load(task.Path);
+        Assert.True(draft.StoresPassword);
+
+        Exception? refused = Record.Exception(() => _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path));
+        _out.WriteLine($"Saved without the password: {refused?.GetType().Name ?? "allowed"} {refused?.Message}");
+        Assert.NotNull(refused);
+
+        _store.Save(draft with { Hidden = true }, sandbox.FolderPath, task.Path, user.Password);
+        Assert.True(_store.Load(task.Path).Hidden);
+
+        string xml = _store.Export(task.Path);
+        Assert.True(_store.Inspect(xml).StoresPassword);
+        string copy = _store.Import(xml, new TaskImportOptions(sandbox.FolderPath, "Copy", Password: user.Password));
+        Assert.All([task.Path, copy], path => Assert.Equal(TaskLogonType.S4U, sandbox.Service.GetTask(path).Definition.Principal.LogonType));
     }
 
     [SkippableFact]
