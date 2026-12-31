@@ -115,7 +115,14 @@ public sealed class DashboardTests : IDisposable
         }, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100), ignoreException: true).Success;
         app.Snapshot("in-view");
         Assert.True(inView, "The entry could not be scrolled into view.");
-        entry.Click();
+
+        // The window of another program that comes in front right now takes the click. Then the dashboard is still there, and it is clicked again.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            entry.WaitForTheForeground();
+            entry.Click();
+            if (AppSession.Eventually(() => app.Find("DashboardScroller", 0) == null, seconds: 5)) return;
+        }
     }
 
     private static int TotalTasks(AppSession app, int timeoutMs = 5000) => int.Parse(app.Require("TotalTasksFigure", timeoutMs).Name);
