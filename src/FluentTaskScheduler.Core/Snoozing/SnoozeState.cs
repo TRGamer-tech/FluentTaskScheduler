@@ -19,7 +19,8 @@ public sealed record SnoozeState
 
     /// <summary>
     /// Tasks whose snooze is over but which are still disabled, because re-enabling them failed.
-    /// They are tried again at the next start and by <see cref="ISnoozeService.RetryRestoresAsync"/>.
+    /// They are tried again at the next start and by <see cref="ISnoozeService.RetryRestoresAsync"/>,
+    /// and are no longer listed once their alarm in Windows has enabled them.
     /// </summary>
     public ValueList<PendingRestore> PendingRestores { get; init; } = [];
 

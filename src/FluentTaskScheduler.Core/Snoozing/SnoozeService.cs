@@ -62,7 +62,8 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// Tasks that were to be enabled or disabled and were not there: deleted, on their way to another
     /// folder, or out of sight of an app that runs without the administrator rights it had when it
     /// snoozed them. Their alarm is left alone. It may have those rights, and for a task that is
-    /// gone it has nothing to do.
+    /// gone it has nothing to do. The same goes for a task that may not be read, once it is taken to
+    /// be enabled because its alarm seems to be done with it.
     /// </summary>
     private readonly HashSet<string> _leftToAlarm = new(StringComparer.OrdinalIgnoreCase);
     private volatile SnoozeState _state;
@@ -142,12 +143,12 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     {
         // Its snooze may have ended while it was on its way, and looked for it at the old path.
         bool isStillDue = _leftToAlarm.Remove(fromPath) && _ledger.Find(toPath) is null;
-        FollowMove(isStillDue
+        ApplyIfChanged(isStillDue
             ? _ledger with { Tasks = [.. _ledger.Tasks, new OwnedTask(toPath) { Disabled = true }] }
             : _ledger.WithTaskMoved(fromPath, toPath));
     });
 
-    public Task FolderMovedAsync(string fromPath, string toPath) => RunAsync(() => FollowMove(_ledger.WithFolderMoved(fromPath, toPath)));
+    public Task FolderMovedAsync(string fromPath, string toPath) => RunAsync(() => ApplyIfChanged(_ledger.WithFolderMoved(fromPath, toPath)));
 
     public bool BlocksRun(string taskPath) => _state.BlocksRun(taskPath);
 
@@ -227,9 +228,9 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
 
     private void RestoreWhatIsDue() => Apply(_ledger.WithRestoresDueAgain(), mustBeRecorded: false);
 
-    private void FollowMove(SnoozeLedger moved)
+    private void ApplyIfChanged(SnoozeLedger next)
     {
-        if (moved != _ledger) Apply(moved, mustBeRecorded: false);
+        if (next != _ledger) Apply(next, mustBeRecorded: false);
     }
 
     private SnoozeWindow WindowUntil(SnoozeEnd end)
@@ -262,6 +263,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
         try
         {
             EndElapsed();
+            ApplyIfChanged(WithoutWhatAlarmsEnabled(_ledger));
             transition();
         }
         finally
@@ -306,7 +308,9 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     {
         if (_ledger.NextEnd() is not { } end)
         {
-            _expiryTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            // Nothing reports that an alarm went off, so the app looks from time to time while it waits for one.
+            bool waitsForAlarm = _ledger.Tasks.Any(task => task.AwaitsAlarm);
+            _expiryTimer.Change(waitsForAlarm ? LongestWait : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             return;
         }
 
@@ -335,7 +339,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
             {
                 // The alarms first: whatever happens to the app from then on, Windows enables the
                 // tasks again, and not at the end of a snooze that was extended.
-                SetAlarms(next);
+                if (SetAlarms(next)) next = next.WithAlarmsSet();
                 try
                 {
                     Save(next);
@@ -369,7 +373,7 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
             if (outcome is not null) tasks.Add(outcome);
         }
 
-        _ledger = next with { Tasks = tasks };
+        _ledger = WithoutWhatAlarmsEnabled(next with { Tasks = tasks });
         TrySave(_ledger);
         SetAlarms(_ledger);
         Publish(busy: false);
@@ -380,22 +384,54 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// Brings the alarms in Windows in line with <paramref name="ledger"/>. A snooze goes ahead
     /// without them: the app then ends it while it runs, or at its next start.
     /// </summary>
-    private void SetAlarms(SnoozeLedger ledger)
+    /// <returns>Whether Windows holds all of them now.</returns>
+    private bool SetAlarms(SnoozeLedger ledger)
     {
         // A task that no snooze holds is still on the books because it is not enabled yet, or could not be.
         ValueList<string> kept = ledger.Tasks.Where(task => !task.IsHeld).Select(task => task.Path).Concat(_leftToAlarm).ToValueList();
         var state = (ledger.Alarms(), kept);
-        if (_setAlarms == state) return;
+        if (_setAlarms == state) return true;
         try
         {
             _alarms.Set(state.Item1, _known.Except(kept, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase));
             _setAlarms = state;
+            return true;
         }
         catch (Exception ex)
         {
             _setAlarms = null; // tried again with the next change
             Log.Warning(ex, "Windows could not be told of every snooze to end while the app is closed");
+            return false;
         }
+    }
+
+    /// <summary>
+    /// Takes the tasks off the books that the app could not enable and their alarm has: one that was
+    /// set with administrator rights has them when it goes off.
+    /// </summary>
+    private SnoozeLedger WithoutWhatAlarmsEnabled(SnoozeLedger ledger)
+    {
+        if (!ledger.Tasks.Any(task => task.AwaitsAlarm)) return ledger;
+
+        IReadOnlySet<string> waiting;
+        try
+        {
+            waiting = _alarms.GetTasks();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Windows does not tell which alarms are left; it is asked again");
+            return ledger;
+        }
+
+        var tasks = new List<OwnedTask>(ledger.Tasks.Count);
+        foreach (OwnedTask task in ledger.Tasks)
+        {
+            if (!task.AwaitsAlarm || waiting.Contains(task.Path)) tasks.Add(task);
+            // An alarm lets go of a task only once that is enabled, which counts where the task may not be read.
+            else if (IsDisabledNow(task.Path, ifUnreadable: false)) tasks.Add(task with { HasAlarm = false });
+        }
+        return ledger with { Tasks = tasks };
     }
 
     /// <returns>The task as it is on record now; null if it is not this app's to re-enable.</returns>
@@ -442,22 +478,21 @@ public sealed class SnoozeService : ISnoozeService, ISnoozeGate, IDisposable
     /// <summary>
     /// Asked after a change to a task failed. A task that is enabled needs nothing more from this
     /// app, and one that is not there is left to its alarm. One whose state cannot be read is taken
-    /// to be disabled, so it is not forgotten.
+    /// to be disabled, so it is not forgotten, except by a caller with a better sign that it is not.
     /// </summary>
-    private bool IsDisabledNow(string path)
+    private bool IsDisabledNow(string path, bool ifUnreadable = true)
     {
         try
         {
             if (_store.GetTask(path) is { } task) return !task.IsEnabled;
-
-            _leftToAlarm.Add(path);
-            return false;
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "The state of task {Path} could not be read", path);
-            return true;
+            if (ifUnreadable) return true;
         }
+        _leftToAlarm.Add(path);
+        return false;
     }
 
     private SnoozeFileContent? TakeOverFromVersion19(AppPaths paths, out string? unreadableFile)

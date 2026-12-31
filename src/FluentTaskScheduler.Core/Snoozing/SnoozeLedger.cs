@@ -25,6 +25,9 @@ internal sealed record OwnedTask(string Path)
     /// <summary>Set when the last attempt to re-enable the task failed.</summary>
     public PendingRestore? FailedRestore { get; init; }
 
+    /// <summary>Windows was given an alarm for the task, which is not known to be gone.</summary>
+    public bool HasAlarm { get; init; }
+
     /// <summary>A snooze wants the task disabled, and that has not been done yet.</summary>
     [JsonIgnore]
     public bool IsToDisable => IsHeld && !Disabled;
@@ -32,6 +35,10 @@ internal sealed record OwnedTask(string Path)
     /// <summary>No snooze wants the task disabled any more, and re-enabling it has not failed since it was last due.</summary>
     [JsonIgnore]
     public bool IsToRestore => !IsHeld && FailedRestore is null;
+
+    /// <summary>Re-enabling the task failed, but its alarm may have more rights and be able to.</summary>
+    [JsonIgnore]
+    public bool AwaitsAlarm => FailedRestore is not null && HasAlarm;
 
     [JsonIgnore]
     public bool IsHeld => Window is not null || ByGlobal;
@@ -73,6 +80,12 @@ internal sealed record SnoozeLedger
         .GroupBy(task => (NotBefore: task.Windows.Max(window => window.Until), AtSignIn: task.Windows.Any(window => window.Until is null)), task => task.Path)
         .Select(due => new SnoozeAlarm(due.Key.NotBefore, due.Key.AtSignIn, due.ToValueList()))
         .ToValueList();
+
+    /// <summary>Notes that Windows holds the <see cref="Alarms"/>.</summary>
+    public SnoozeLedger WithAlarmsSet() => this with
+    {
+        Tasks = Tasks.Select(task => task.IsHeld ? task with { HasAlarm = true } : task).ToValueList()
+    };
 
     /// <summary>
     /// Ends every window that has run out: a timed one by the clock, an "until restart" one when

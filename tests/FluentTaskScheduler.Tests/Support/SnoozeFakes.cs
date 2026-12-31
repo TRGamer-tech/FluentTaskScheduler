@@ -95,8 +95,11 @@ public sealed class FakeSnoozeAlarms : ISnoozeAlarms
     /// <summary>How often they were set.</summary>
     public int Changes { get; private set; }
 
-    /// <summary>When set, setting alarms fails with this.</summary>
+    /// <summary>When set, setting alarms and asking for them fails with this.</summary>
     public Exception? Fails { get; set; }
+
+    /// <summary>When set, the alarms are there, but the app is told of none.</summary>
+    public bool OutOfSight { get; set; }
 
     /// <summary>Called whenever alarms are about to be set.</summary>
     public Action? Setting { get; set; }
@@ -112,6 +115,12 @@ public sealed class FakeSnoozeAlarms : ISnoozeAlarms
             .. wanted.Select(alarm => kept.Find(set => set.Key == alarm.Key) is { } same ? alarm with { Tasks = alarm.Tasks.Union(same.Tasks).ToValueList() } : alarm),
             .. kept.Where(set => wanted.All(alarm => alarm.Key != set.Key))
         ];
+    }
+
+    public IReadOnlySet<string> GetTasks()
+    {
+        if (Fails is { } failure) throw failure;
+        return Current.Where(_ => !OutOfSight).SelectMany(alarm => alarm.Tasks).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 }
 

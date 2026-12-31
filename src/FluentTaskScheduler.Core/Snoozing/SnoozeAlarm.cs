@@ -38,4 +38,11 @@ public interface ISnoozeAlarms
     /// </param>
     /// <exception cref="Exception">Windows refused a part of it; the rest is done all the same.</exception>
     void Set(IReadOnlyList<SnoozeAlarm> wanted, IReadOnlySet<string> released);
+
+    /// <summary>
+    /// The tasks that an alarm still has to enable. One that goes off lets go of a task once that is
+    /// enabled, or found to be gone.
+    /// </summary>
+    /// <exception cref="Exception">Windows does not tell.</exception>
+    IReadOnlySet<string> GetTasks();
 }

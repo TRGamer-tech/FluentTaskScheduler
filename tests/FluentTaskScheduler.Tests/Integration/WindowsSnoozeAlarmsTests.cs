@@ -92,6 +92,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
         Assert.Single(Registered(sandbox.Service, copy)).Run();
 
         Assert.True(Eventually(() => Registered(sandbox.Service, copy) is [var left] && TasksOf(left) == impossible), "The alarm does not stay for the task it could not enable.");
+        Assert.Equal([impossible], copy.GetTasks());
         Assert.True(sandbox.Service.GetTask(task.Path).Enabled);
         Assert.IsType<LogonTrigger>(Assert.Single(Assert.Single(Registered(sandbox.Service, copy)).Definition.Triggers));
     }
@@ -146,6 +147,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
         Set(own, Alarm(InAYear, false, @"\A"));
         Set(own, Alarm(InAYear, false, @"\A", @"\B"));
         Assert.Equal([@"\A|\B"], Listed(own));
+        Assert.Equal([@"\A", @"\B"], own.GetTasks().Order(StringComparer.Ordinal));
 
         // B is not released: it stays, also in an alarm that takes the place of the old one.
         own.Set([Alarm(InAYear, false, @"\C")], new HashSet<string> { @"\A", @"\C" });
@@ -155,6 +157,7 @@ public sealed class WindowsSnoozeAlarmsTests : IDisposable
 
         Set(own);
         Assert.Empty(Listed(own));
+        Assert.Empty(own.GetTasks());
         Assert.Equal([@"\Of another"], Listed(other));
     }
 

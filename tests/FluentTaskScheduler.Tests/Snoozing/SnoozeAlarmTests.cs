@@ -201,6 +201,137 @@ public sealed class SnoozeAlarmTests : SnoozeTestBase
         Assert.Empty(Alarms.Current);
     }
 
+    /// <summary>What Windows does when an alarm is due. It has the rights the app had when it set the alarm, and may lack by now.</summary>
+    private void TheAlarmEnables(string task)
+    {
+        Store.Add(task, enabled: true);
+        Alarms.Set([], new HashSet<string> { task });
+    }
+
+    /// <summary>As for a task of the system, when the app runs without administrator rights.</summary>
+    private void NothingMayBeDoneWith(string task, bool notEvenRead)
+    {
+        Store.Protected.Add(task);
+        if (notEvenRead) Store.ReadingFails = new TaskAccessDeniedException(task, new UnauthorizedAccessException());
+    }
+
+    /// <summary>
+    /// Whether a task is enabled cannot be told if it may not be read. But an alarm lets go of a task
+    /// only once it is.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATaskTheAppCouldNotEnable_IsReported_UntilItsAlarmHasEnabledIt(bool notEvenRead)
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(180));
+        NothingMayBeDoneWith(Backup, notEvenRead);
+
+        // Ended early, so that the alarm is not due for hours.
+        await snooze.ResumeTaskAsync(Backup);
+        for (int minute = 0; minute < 181; minute++) AdvanceMinutes(1);
+        Assert.Equal(Backup, Assert.Single(snooze.State.PendingRestores).TaskPath);
+
+        TheAlarmEnables(Backup);
+        AdvanceMinutes(1);
+
+        Assert.Equal(new SnoozeState(), snooze.State);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATaskThatWasEnabledByItsAlarmWhileTheAppWasClosed_IsNotReportedAtTheNextStart(bool notEvenRead)
+    {
+        Store.Add(Backup);
+        var before = await StartedService();
+        await before.SnoozeTaskAsync(Backup, After(30));
+        before.Dispose();
+        Time.ShiftClock(TimeSpan.FromMinutes(40));
+        TheAlarmEnables(Backup);
+        NothingMayBeDoneWith(Backup, notEvenRead);
+
+        var snooze = await StartedService();
+
+        Assert.Equal(new SnoozeState(), snooze.State);
+    }
+
+    /// <summary>Then there is none that could have enabled the task, and the app's record is all there is.</summary>
+    [Fact]
+    public async Task ATaskThatNeverHadAnAlarm_StaysReported_UntilTheAppCanEnableIt()
+    {
+        Store.Add(Backup);
+        var before = await StartedService();
+        Alarms.Fails = new InvalidOperationException("Something on this computer forbids it.");
+        await before.SnoozeTaskAsync(Backup, After(30));
+        Alarms.Fails = null;
+        NothingMayBeDoneWith(Backup, notEvenRead: true);
+        AdvanceMinutes(35);
+        before.Dispose();
+
+        var snooze = await StartedService();
+        AdvanceMinutes(5);
+        Assert.Equal(Backup, Assert.Single(snooze.State.PendingRestores).TaskPath);
+
+        Store.Protected.Clear();
+        Store.ReadingFails = null;
+        await snooze.RetryRestoresAsync();
+        Assert.True(Store.IsEnabled(Backup));
+        Assert.Equal(new SnoozeState(), snooze.State);
+    }
+
+    /// <summary>Somebody has deleted the alarm. What can be seen of the task counts for more than what its alarm would have done.</summary>
+    [Fact]
+    public async Task ATaskThatIsStillDisabledOnceItsAlarmIsGone_StaysReported()
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(30));
+        NothingMayBeDoneWith(Backup, notEvenRead: false);
+        AdvanceMinutes(30);
+
+        Alarms.Set([], new HashSet<string> { Backup });
+        AdvanceMinutes(5);
+
+        Assert.Equal(Backup, Assert.Single(snooze.State.PendingRestores).TaskPath);
+    }
+
+    /// <summary>Should its alarm only be out of sight, that still has to enable it.</summary>
+    [Fact]
+    public async Task ATaskThatIsNoLongerReported_ThoughItCannotBeRead_StaysInItsAlarm()
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(30));
+        NothingMayBeDoneWith(Backup, notEvenRead: true);
+        Alarms.OutOfSight = true;
+
+        AdvanceMinutes(30);
+        Assert.Equal(new SnoozeState(), snooze.State);
+        Assert.Equal([At(30, Backup)], Alarms.Current);
+    }
+
+    [Fact]
+    public async Task WhileWindowsDoesNotTellWhichAlarmsAreLeft_ATaskStaysReported()
+    {
+        Store.Add(Backup);
+        var snooze = await StartedService();
+        await snooze.SnoozeTaskAsync(Backup, After(30));
+        NothingMayBeDoneWith(Backup, notEvenRead: true);
+        AdvanceMinutes(30);
+        TheAlarmEnables(Backup);
+
+        Alarms.Fails = new InvalidOperationException("Task Scheduler does not answer.");
+        AdvanceMinutes(1);
+        Assert.Single(snooze.State.PendingRestores);
+
+        Alarms.Fails = null;
+        AdvanceMinutes(1);
+        Assert.Equal(new SnoozeState(), snooze.State);
+    }
+
     /// <summary>
     /// A task that was snoozed as administrator can look deleted to the app without those rights.
     /// The alarm has them, and for a task that is really gone it has nothing to do.

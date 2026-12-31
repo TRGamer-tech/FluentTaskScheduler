@@ -89,7 +89,7 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
         }
 
         Dictionary<string, ScheduledTask> existing = folder.Tasks
-            .Where(task => task.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+            .Where(IsOwn)
             .ToDictionary(task => task.Name, StringComparer.OrdinalIgnoreCase);
 
         // An alarm only ever loses tasks that the app answers for and that no longer need it.
@@ -138,6 +138,17 @@ public sealed partial class WindowsSnoozeAlarms : ISnoozeAlarms
         if (wanted.Count == 0 && folder.Tasks.Count == 0 && folder.SubFolders.Count == 0) Try(() => service.RootFolder.DeleteFolder(FolderName, exceptionOnNotExists: false));
         if (failures.Count > 0) throw new AggregateException("Not every alarm for the end of a snooze could be set or removed.", failures);
     }
+
+    public IReadOnlySet<string> GetTasks()
+    {
+        using var service = new TaskService();
+        return (service.GetFolder(FolderPath)?.Tasks ?? Enumerable.Empty<ScheduledTask>())
+            .Where(IsOwn)
+            .SelectMany(alarm => TasksOf(alarm).Split(Separator))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private bool IsOwn(ScheduledTask task) => task.Name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase);
 
     private static string TasksOf(ScheduledTask alarm) => alarm.Definition.RegistrationInfo.Documentation ?? "";
 
