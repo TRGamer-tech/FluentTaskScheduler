@@ -203,7 +203,14 @@ public sealed partial class FoldersViewModel(ITaskFolders folders, TasksViewMode
         var problems = new List<string>();
         try
         {
-            moved = await Task.Run(() => folders.MoveFolder(folder.Path, newPath));
+            moved = await Task.Run(() =>
+            {
+                // The tasks are copied before the originals go. The app may end in between, and a process
+                // ends without waiting for its background threads, as those of the pool are: every task
+                // would be there twice, and run twice. The pool makes the thread a background thread again after this.
+                Thread.CurrentThread.IsBackground = false;
+                return folders.MoveFolder(folder.Path, newPath);
+            });
         }
         catch (FolderPartlyMovedException ex)
         {

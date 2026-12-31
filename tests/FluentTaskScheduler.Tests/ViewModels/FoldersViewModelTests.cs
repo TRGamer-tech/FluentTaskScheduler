@@ -162,6 +162,19 @@ public sealed class FoldersViewModelTests : IDisposable
         Assert.Equal(@"\Work\Nightly", _folders.Selected?.Path);
     }
 
+    /// <summary>The user closes the app while a folder is being renamed: cut off half way, its tasks would be in both places.</summary>
+    [Fact]
+    public async Task RenamingAFolder_KeepsTheProcessFromEndingHalfWay()
+    {
+        await _folders.ReloadAsync();
+        _prompts.Text = "Work";
+
+        await _folders.RenameAsync(Node(@"\Jobs"));
+
+        Assert.Equal([@"MoveFolder \Jobs -> \Work"], _taskFolders.Calls);
+        Assert.False(_taskFolders.EndsWithTheApp);
+    }
+
     [Fact]
     public async Task RenamingAFolder_TakesTheSnoozesOfItsTasksAlong()
     {

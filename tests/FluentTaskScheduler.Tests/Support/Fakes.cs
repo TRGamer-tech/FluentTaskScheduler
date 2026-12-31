@@ -153,6 +153,9 @@ public sealed class FakeTaskFolders(FakeTaskStore tasks, params string[] folders
     /// <summary>Every change, in order, e.g. "MoveTask \\A\\T -> \\B".</summary>
     public List<string> Calls { get; } = [];
 
+    /// <summary>Whether the last change was made on a thread that the end of the app would have cut off.</summary>
+    public bool EndsWithTheApp { get; private set; }
+
     /// <summary>When set, every change fails with this, and changes nothing.</summary>
     public Exception? Fails { get; set; }
 
@@ -232,6 +235,7 @@ public sealed class FakeTaskFolders(FakeTaskStore tasks, params string[] folders
     {
         if (Fails is { } failure) throw failure;
         Calls.Add(call);
+        EndsWithTheApp = Thread.CurrentThread.IsBackground;
     }
 }
 
