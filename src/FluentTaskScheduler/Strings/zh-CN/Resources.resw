@@ -176,7 +176,7 @@
   <data name="Settings.Sys.Startup.Title" xml:space="preserve"><value>随 Windows 启动</value></data>
   <data name="Settings.Sys.Startup.Desc" xml:space="preserve"><value>登录 Windows 时自动启动应用。</value></data>
   <data name="Settings.Sys.Tray.Title" xml:space="preserve"><value>关闭时隐藏到托盘</value></data>
-  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>关闭窗口时将其隐藏到系统托盘并保持应用运行，以便提醒、完成后操作和暂停功能继续工作。</value></data>
+  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>关闭窗口时将其隐藏到系统托盘并保持应用运行，以便提醒、通知和完成后操作继续工作。</value></data>
   <data name="Settings.Sys.Smooth.Title" xml:space="preserve"><value>平滑滚动</value></data>
   <data name="Settings.Sys.Smooth.Desc" xml:space="preserve"><value>在整个应用中启用惯性滚动。</value></data>
   <data name="Settings.Sys.Hidden.Title" xml:space="preserve"><value>显示隐藏任务</value></data>
@@ -763,7 +763,7 @@
   <data name="Tour.History.Title" xml:space="preserve"><value>查看运行情况</value></data>
   <data name="Tour.History.Body" xml:space="preserve"><value>选择一个任务，即可查看它何时运行、是否成功以及当前是否正在运行。仪表盘会汇总所有任务的情况。</value></data>
   <data name="Tour.Automation.Title" xml:space="preserve"><value>链接任务与暂停任务</value></data>
-  <data name="Tour.Automation.Body" xml:space="preserve"><value>完成后操作可以在任务成功或失败时启动其他任务。需要休息一下？可以暂停单个任务或所有任务：固定时长、直到你重启或注销，或直到你手动恢复。这两项功能在应用运行期间有效，即使应用只在系统托盘中运行也是如此；完成后操作还需要 Windows 记录任务历史。</value></data>
+  <data name="Tour.Automation.Body" xml:space="preserve"><value>完成后操作可以在任务成功或失败时启动其他任务。需要休息一下？可以暂停单个任务或所有任务：固定时长、直到你重启或注销，或直到你手动恢复。即使应用已关闭，暂停也会按时结束。完成后操作仅在应用运行（包括在系统托盘中）且 Windows 记录任务历史时有效。</value></data>
   <data name="Tour.Library.Title" xml:space="preserve"><value>从模板开始</value></data>
   <data name="Tour.Library.Body" xml:space="preserve"><value>库中提供了适用于常见用途的现成任务，也可以保存你自己的脚本。快速操作只需单击一次即可完成日常维护。</value></data>
   <data name="Tour.Admin.Title" xml:space="preserve"><value>需要管理员权限的任务</value></data>

@@ -175,7 +175,7 @@ Restart now to apply the update?</value></data>
   <data name="Settings.Sys.Startup.Title" xml:space="preserve"><value>Start with Windows</value></data>
   <data name="Settings.Sys.Startup.Desc" xml:space="preserve"><value>Automatically launch the app when you sign in to Windows.</value></data>
   <data name="Settings.Sys.Tray.Title" xml:space="preserve"><value>Close to Tray</value></data>
-  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>Closing the window hides it to the system tray and keeps the app running, so that reminders, completion actions and snoozes keep working.</value></data>
+  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>Closing the window hides it to the system tray and keeps the app running, so that reminders, notifications and completion actions keep working.</value></data>
   <data name="Settings.Sys.Smooth.Title" xml:space="preserve"><value>Smooth Scrolling</value></data>
   <data name="Settings.Sys.Smooth.Desc" xml:space="preserve"><value>Enable inertia-based scrolling throughout the app.</value></data>
   <data name="Settings.Sys.Hidden.Title" xml:space="preserve"><value>Show Hidden Tasks</value></data>
@@ -762,7 +762,7 @@ Restart now to apply the update?</value></data>
   <data name="Tour.History.Title" xml:space="preserve"><value>See what happened</value></data>
   <data name="Tour.History.Body" xml:space="preserve"><value>Select a task to see when it ran, whether it succeeded, and whether it is running right now. The Dashboard sums this up for all your tasks.</value></data>
   <data name="Tour.Automation.Title" xml:space="preserve"><value>Chain tasks and pause them</value></data>
-  <data name="Tour.Automation.Body" xml:space="preserve"><value>Completion actions start other tasks when a task succeeds or fails. Need a break? Snooze one task or all of them: for a set time, until you restart or sign out, or until you resume them. Both work while the app is running, even when it is only in the system tray; completion actions also need Windows to record task history.</value></data>
+  <data name="Tour.Automation.Body" xml:space="preserve"><value>Completion actions start other tasks when a task succeeds or fails. Need a break? Snooze one task or all of them: for a set time, until you restart or sign out, or until you resume them. A snooze ends even if the app is closed; completion actions need it running, if only in the system tray, and Windows to record task history.</value></data>
   <data name="Tour.Library.Title" xml:space="preserve"><value>Start from a template</value></data>
   <data name="Tour.Library.Body" xml:space="preserve"><value>The Library has ready-made tasks for common jobs and keeps your own scripts. Quick Actions run everyday maintenance with one click.</value></data>
   <data name="Tour.Admin.Title" xml:space="preserve"><value>Tasks that need administrator rights</value></data>

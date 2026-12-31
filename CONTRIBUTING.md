@@ -42,7 +42,7 @@ $env:FTS_APP_EXE = "$PWD\publish\FluentTaskScheduler.exe"
 dotnet test tests/FluentTaskScheduler.UITests
 ```
 
-Every push to `main` and every pull request runs all of this on Windows for x64 and ARM64 (`.github/workflows/build.yml`). The UI tests leave screenshots of what they saw as an artifact of the run, which is the quickest way to find out why one of them failed.
+Every push to `main` and every pull request runs all of this on Windows (`.github/workflows/build.yml`): the tests of Core on x64, the app and its UI tests on x64 and ARM64. The UI tests leave screenshots of what they saw as an artifact of the run, which is the quickest way to find out why one of them failed.
 
 GitHub hosts no Windows 10. The nearest thing is Windows Server 2022, which is built on it: the older taskbar and menus, no Mica, and Segoe MDL2 Assets where Windows 11 has Segoe Fluent Icons. To see the app there, start the workflow by hand ("Run workflow") with `x64-runner` set to `windows-2022`: the x64 UI tests then run on that machine, and their screenshots show what a user of Windows 10 gets.
 

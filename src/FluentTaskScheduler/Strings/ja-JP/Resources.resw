@@ -175,7 +175,7 @@
   <data name="Settings.Sys.Startup.Title" xml:space="preserve"><value>Windows の起動時に開始</value></data>
   <data name="Settings.Sys.Startup.Desc" xml:space="preserve"><value>Windows へのサインイン時にアプリを自動的に起動します。</value></data>
   <data name="Settings.Sys.Tray.Title" xml:space="preserve"><value>閉じたときにトレイに格納</value></data>
-  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>ウィンドウを閉じるとシステム トレイに隠し、アプリを実行したままにします。リマインダー、完了時アクション、スヌーズが引き続き動作します。</value></data>
+  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>ウィンドウを閉じるとシステム トレイに隠し、アプリを実行したままにします。リマインダー、通知、完了時アクションが引き続き動作します。</value></data>
   <data name="Settings.Sys.Smooth.Title" xml:space="preserve"><value>スムーズ スクロール</value></data>
   <data name="Settings.Sys.Smooth.Desc" xml:space="preserve"><value>アプリ全体で慣性スクロールを有効にします。</value></data>
   <data name="Settings.Sys.Hidden.Title" xml:space="preserve"><value>非表示のタスクを表示</value></data>
@@ -762,7 +762,7 @@
   <data name="Tour.History.Title" xml:space="preserve"><value>実行結果を確認する</value></data>
   <data name="Tour.History.Body" xml:space="preserve"><value>タスクを選択すると、いつ実行されたか、成功したかどうか、現在実行中かどうかを確認できます。ダッシュボードでは、すべてのタスクの状況をまとめて確認できます。</value></data>
   <data name="Tour.Automation.Title" xml:space="preserve"><value>タスクの連結と一時停止</value></data>
-  <data name="Tour.Automation.Body" xml:space="preserve"><value>完了時アクションを設定すると、タスクが成功または失敗したときに他のタスクを開始できます。タスクを一時的に止めたいときは、1 つだけ、またはすべてをスヌーズできます。期間は、一定時間、再起動またはサインアウトまで、自分で再開するまでのいずれかを選べます。どちらもアプリの実行中に動作し、アプリがシステム トレイにあるだけの状態でも動作します。完了時アクションには、Windows がタスクの履歴を記録していることも必要です。</value></data>
+  <data name="Tour.Automation.Body" xml:space="preserve"><value>完了時アクションを設定すると、タスクが成功または失敗したときに他のタスクを開始できます。タスクを一時的に止めたいときは、1 つだけ、またはすべてをスヌーズできます。期間は、一定時間、再起動またはサインアウトまで、自分で再開するまでのいずれかを選べます。スヌーズはアプリを閉じていても終了します。完了時アクションは、アプリの実行中 (システム トレイ内でも可) に、Windows がタスクの履歴を記録していれば動作します。</value></data>
   <data name="Tour.Library.Title" xml:space="preserve"><value>テンプレートから始める</value></data>
   <data name="Tour.Library.Body" xml:space="preserve"><value>ライブラリには、よくある作業向けにあらかじめ用意されたタスクがあり、自分のスクリプトも保存できます。クイック アクションでは、日常的なメンテナンスをワンクリックで実行できます。</value></data>
   <data name="Tour.Admin.Title" xml:space="preserve"><value>管理者権限が必要なタスク</value></data>

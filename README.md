@@ -144,8 +144,8 @@ out with a daily trigger at the next full hour.
   to run the task.
 - **Settings**: run with highest privileges, hide the task, start a missed run as soon as possible,
   stop the task after a time limit, restart it after a failure, choose what happens when it is
-  already running, set its priority, delete it when it will not run again, and allow it to be ended
-  by force.
+  already running, set its priority, delete it 30 days after its last trigger has expired, and allow
+  it to be ended by force.
 - **Account**: run as you, as another user or as SYSTEM. A task set up here for a user runs while
   that user is signed in. A task for which Windows keeps a password asks for it again when it is
   saved.
@@ -237,7 +237,7 @@ ended and, where that helps, its last lines.
   the same for minimizing. The icon shows how many tasks are running and whether all tasks are
   snoozed. Its menu brings windows back, snoozes and resumes all tasks, opens another window and
   ends the app.
-- Task pipelines, on by default: carry out completion actions.
+- Completion actions, on by default: start the tasks they name when a task succeeds or fails.
 - Show hidden tasks, on by default.
 - Confirm before deleting, on by default.
 - Logging, on by default, with errors in a file of their own unless Separate log files is switched

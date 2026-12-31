@@ -175,7 +175,7 @@ Jetzt neu starten, um das Update zu installieren?</value></data>
   <data name="Settings.Sys.Startup.Title" xml:space="preserve"><value>Mit Windows starten</value></data>
   <data name="Settings.Sys.Startup.Desc" xml:space="preserve"><value>Die App automatisch starten, wenn du dich bei Windows anmeldest.</value></data>
   <data name="Settings.Sys.Tray.Title" xml:space="preserve"><value>In den Infobereich schliessen</value></data>
-  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>Beim Schliessen wird das Fenster in den Infobereich ausgeblendet und die App läuft weiter, damit Erinnerungen, Abschlussaktionen und Pausen weiter funktionieren.</value></data>
+  <data name="Settings.Sys.Tray.Desc" xml:space="preserve"><value>Beim Schliessen wird das Fenster in den Infobereich ausgeblendet und die App läuft weiter, damit Erinnerungen, Benachrichtigungen und Abschlussaktionen weiter funktionieren.</value></data>
   <data name="Settings.Sys.Smooth.Title" xml:space="preserve"><value>Sanftes Scrollen</value></data>
   <data name="Settings.Sys.Smooth.Desc" xml:space="preserve"><value>Trägheitsbasiertes Scrollen in der gesamten App aktivieren.</value></data>
   <data name="Settings.Sys.Hidden.Title" xml:space="preserve"><value>Ausgeblendete Aufgaben anzeigen</value></data>
@@ -762,7 +762,7 @@ Jetzt neu starten, um das Update zu installieren?</value></data>
   <data name="Tour.History.Title" xml:space="preserve"><value>Sieh nach, was passiert ist</value></data>
   <data name="Tour.History.Body" xml:space="preserve"><value>Wähle eine Aufgabe aus, um zu sehen, wann sie lief, ob sie erfolgreich war und ob sie gerade läuft. Das Dashboard fasst das für alle deine Aufgaben zusammen.</value></data>
   <data name="Tour.Automation.Title" xml:space="preserve"><value>Aufgaben verketten und pausieren</value></data>
-  <data name="Tour.Automation.Body" xml:space="preserve"><value>Abschlussaktionen starten andere Aufgaben, wenn eine Aufgabe erfolgreich war oder fehlgeschlagen ist. Brauchst du eine Pause? Pausiere eine Aufgabe oder alle: für eine feste Zeit, bis du neu startest oder dich abmeldest, oder bis du sie fortsetzt. Beides funktioniert, solange die App läuft, auch wenn sie nur im Infobereich ist; Abschlussaktionen setzen ausserdem voraus, dass Windows den Aufgabenverlauf aufzeichnet.</value></data>
+  <data name="Tour.Automation.Body" xml:space="preserve"><value>Abschlussaktionen starten andere Aufgaben, wenn eine Aufgabe erfolgreich war oder fehlgeschlagen ist. Brauchst du eine Pause? Pausiere eine Aufgabe oder alle: für eine feste Zeit, bis du neu startest oder dich abmeldest, oder bis du sie fortsetzt. Eine Pause endet auch bei geschlossener App. Abschlussaktionen funktionieren, solange die App läuft, auch nur im Infobereich, und Windows den Aufgabenverlauf aufzeichnet.</value></data>
   <data name="Tour.Library.Title" xml:space="preserve"><value>Mit einer Vorlage beginnen</value></data>
   <data name="Tour.Library.Body" xml:space="preserve"><value>Die Bibliothek enthält fertige Aufgaben für gängige Zwecke und bewahrt deine eigenen Skripte auf. Schnellaktionen erledigen alltägliche Wartung mit einem Klick.</value></data>
   <data name="Tour.Admin.Title" xml:space="preserve"><value>Aufgaben, die Administratorrechte brauchen</value></data>
