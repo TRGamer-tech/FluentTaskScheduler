@@ -15,7 +15,7 @@ public sealed class TaskTests : IDisposable
     public void Dispose() => _windows.Dispose();
 
     [Fact]
-    public void ATaskCreatedOutsideTheApp_IsListed()
+    public void ATaskCreatedOutsideTheApp_IsListed_AndTheMenuKeyOpensItsMenu()
     {
         _windows.CreateDaily("Made elsewhere");
         using var app = AppSession.Launch("listed");
@@ -28,6 +28,44 @@ public sealed class TaskTests : IDisposable
         // Every row has the same check box and switch; a screen reader tells them apart by the task's name.
         Assert.True(app.FindByName("Select Made elsewhere") != null, "The row's check box does not say which task it selects.");
         Assert.True(app.FindByName("Enable Made elsewhere") != null, "The row's switch does not say which task it enables.");
+
+        FocusRow(app, "Made elsewhere");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.F10);
+        AutomationElement? delete = app.Find("RowDeleteItem", 10000);
+        app.Snapshot("menu");
+        Assert.True(delete != null, "Shift+F10 did not open the menu of the row.");
+        delete.Press();
+        app.Require("PrimaryButton");
+        Assert.Contains("Are you sure you want to delete 'Made elsewhere'?", app.OpenDialogText());
+        app.Require("PrimaryButton").AsButton().Invoke();
+        Assert.True(AppSession.Eventually(() => !_windows.Exists("Made elsewhere")), "The task was not deleted. " + app.OpenDialogText());
+    }
+
+    /// <summary>
+    /// Sorted by status, a task that is switched off goes down past others. The rows it passes stay
+    /// selected, and so does its own.
+    /// </summary>
+    [Fact]
+    public void SortedByStatus_WhatIsSelected_StaysSelected_WhenATaskChangesPlace()
+    {
+        foreach (string task in new[] { "Sorted A", "Sorted B", "Sorted C", "Sorted D" }) _windows.CreateDaily(task);
+        using var app = AppSession.Launch("sorted", AppSession.FirstRunDone(("LastFolderPath", _windows.Folder)));
+        Assert.True(AppSession.Eventually(() => RowsIn(app) == 4), "The list does not show the four tasks of the folder.");
+        app.ToolbarButton("SortButton").Press();
+        app.Require("SortByStatusItem").Press();
+        string first = Rows().First().Name, third = Rows().ElementAt(2).Name;
+        foreach (string task in new[] { first, third })
+            (app.FindByName("Select " + task, ControlType.CheckBox) ?? throw new InvalidOperationException($"The row of '{task}' has no check box.")).AsCheckBox().Toggle();
+        Assert.Equal("2 selected", app.Require("SelectionCount").Name);
+
+        (app.FindByName("Enable " + first) ?? throw new InvalidOperationException($"The row of '{first}' has no switch.")).Patterns.Toggle.Pattern.Toggle();
+
+        Assert.True(AppSession.Eventually(() => Rows().Last().Name == first), $"The list shows {string.Join(", ", Rows().Select(row => row.Name))}, although '{first}' was switched off.");
+        app.Snapshot("switched-off");
+        Assert.Equal([third, first], Rows().Where(row => row.Patterns.SelectionItem.Pattern.IsSelected.Value).Select(row => row.Name));
+
+        IEnumerable<AutomationElement> Rows() =>
+            AppSession.Walk(app.Require("TaskList")).Where(element => element.Is(ControlType.ListItem)).OrderBy(row => row.BoundingRectangle.Top);
     }
 
     [Fact]
@@ -50,12 +88,16 @@ public sealed class TaskTests : IDisposable
 
         app.Require("EditorProgram").AsTextBox().Text = "cmd.exe";
         app.Require("EditorArguments").AsTextBox().Text = "/c exit 0";
+
+        // Enter saves from every field, and with it what was typed into that field right before.
+        app.Require("TriggerWeeksInterval").TypeText("3");
         app.Snapshot("editor-filled");
-        app.Require("PrimaryButton").AsButton().Invoke();
+        app.Window.WaitForTheForeground();
+        Keyboard.Type(VirtualKeyShort.ENTER);
 
         try
         {
-            Assert.True(AppSession.Eventually(() => WindowsTasks.Root.Exists(name)), "The task was not created. " + ProblemsShown(app));
+            Assert.True(AppSession.Eventually(() => WindowsTasks.Root.Exists(name)), "Enter did not save the task. " + ProblemsShown(app));
             app.Snapshot("saved");
 
             string trigger = WindowsTasks.Root.Element(name, "Triggers", "CalendarTrigger")?.ToString() ?? "";
@@ -64,6 +106,7 @@ public sealed class TaskTests : IDisposable
             Assert.Contains("Wednesday", trigger);
             Assert.Contains("Friday", trigger);
             Assert.DoesNotContain("Tuesday", trigger);
+            Assert.Contains("<WeeksInterval>3</WeeksInterval>", trigger);
 
             DateTime start = DateTime.Parse(WindowsTasks.Root.Value(name, "Triggers", "CalendarTrigger", "StartBoundary")!);
             Assert.Equal(5, start.Minute);
@@ -576,6 +619,16 @@ public sealed class TaskTests : IDisposable
         element => element.ControlType == ControlType.ListItem && element.Name == name;
 
     private static void OpenFolderlessList(AppSession app) => app.Require("NavAllTasks").Press();
+
+    /// <summary>Selects the row of a task and gives it the keyboard.</summary>
+    private static void FocusRow(AppSession app, string task)
+    {
+        AutomationElement row = app.Find(RowNamed(task), 10000) ?? throw new InvalidOperationException($"The task '{task}' is not in the list.");
+        app.Window.WaitForTheForeground();
+        row.Patterns.SelectionItem.Pattern.Select();
+        row.Focus();
+        Wait();
+    }
 
     private static int RowsIn(AppSession app) => AppSession.Walk(app.Require("TaskList")).Count(element => element.ControlType == ControlType.ListItem);
 

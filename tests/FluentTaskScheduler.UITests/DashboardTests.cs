@@ -57,6 +57,7 @@ public sealed class DashboardTests : IDisposable
         AutomationElement? row = app.Find(e => e.ControlType == ControlType.ListItem && e.Name == "Logged" && e.Parent?.AutomationId == "TaskList", 20000);
         app.Snapshot("task-list");
         Assert.True(row != null && row.Patterns.SelectionItem.Pattern.IsSelected.Value, "The task list does not show the task as selected.");
+        Assert.True(AppSession.Eventually(() => row.Properties.HasKeyboardFocus.Value, 5), "The keyboard stayed behind: the keys of the list do nothing for the task it shows.");
     }
 
     /// <summary>
