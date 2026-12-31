@@ -15,16 +15,16 @@ public sealed class SchedulerSandbox : IDisposable
     private const string NoDeleting = "D:(D;;SD;;;WD)(A;;FA;;;WD)";
     private const string Deletable = "D:(A;;FA;;;WD)";
 
-    // Administrators, and the account of the tests is one, may delete the task and change this
-    // list, but not read the task. Task Scheduler runs as SYSTEM and needs its access.
-    private const string NoReading = "D:P(A;;FA;;;SY)(A;;SDWD;;;BA)";
+    // Administrators, and the account of the tests is one, may delete the task but not read it.
+    // Task Scheduler runs as SYSTEM and needs its access.
+    private const string NoReading = "D:P(A;;FA;;;SY)(A;;SD;;;BA)";
 
     // As in the file system, the right to delete what a folder holds (DT) lets an administrator
     // delete a task that denies it. Everything else the folder and its contents allow everyone.
     private const string NoDeletingContents = "D:(D;;DT;;;WD)(A;OICI;FA;;;WD)";
 
     private bool _hasUndeletable;
-    private readonly List<ScheduledTask> _unreadable = [];
+    private readonly List<string> _unreadable = [];
 
     public TaskService Service { get; } = new();
     public TaskFolder Folder { get; }
@@ -86,7 +86,7 @@ public sealed class SchedulerSandbox : IDisposable
     {
         var task = Folder.RegisterTaskDefinition(name, SampleTasks.Simple(Service));
         string path = PathOf(name);
-        _unreadable.Add(task);
+        _unreadable.Add(name);
         task.SetSecurityDescriptorSddlForm(NoReading, TaskSetSecurityOptions.DontAddPrincipalAce);
 
         Skip.IfNot(Service.GetTask(path) is null, $"This account may read a task with the security descriptor {NoReading}, so no task can be made unreadable here.");
@@ -97,8 +97,8 @@ public sealed class SchedulerSandbox : IDisposable
     {
         try
         {
-            // While it cannot be read, a task is not among those of the folder.
-            foreach (var task in _unreadable) task.SetSecurityDescriptorSddlForm(Deletable);
+            // A task that cannot be read is not among those of the folder. It is deleted by its name.
+            foreach (string name in _unreadable) Folder.DeleteTask(name, exceptionOnNotExists: false);
             // Copies the code under test made of such a task may have taken its security descriptor along.
             if (_hasUndeletable) AllowDeleting(Folder);
             DeleteRecursive(Folder);
