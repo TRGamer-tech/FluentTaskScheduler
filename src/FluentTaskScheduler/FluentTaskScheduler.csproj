@@ -58,4 +58,23 @@
         <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
     </ItemGroup>
 
+    <!-- Files that come with .NET and that only a debugger reads, 6 MB of them. They have to go this
+         early: what .NET finds in its list of files and not next to the app keeps the app from starting. -->
+    <Target Name="LeaveOutWhatOnlyADebuggerReads" AfterTargets="ResolveRuntimePackAssets">
+        <ItemGroup>
+            <ForADebugger Include="@(RuntimePackAsset)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(mscordaccore|mscordbi|Microsoft\.DiaSymReader\.Native)'))" />
+            <RuntimePackAsset Remove="@(ForADebugger)" />
+            <ReferenceCopyLocalPaths Remove="@(ForADebugger)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- WinUI brings its few texts in 86 languages. Only those the app speaks are needed: in any other
+         one, WinUI falls back to English, as the app does. -->
+    <Target Name="LeaveOutLanguagesTheAppDoesNotSpeak" BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+        <ItemGroup>
+            <TextsOfWinUI Include="%(WindowsAppSdkComponentPackages.Identity)runtimes-framework\win-$(NativePlatform)\native\**\*.mui" />
+            <MicrosoftWindowsAppSDKFilesExcluded Include="@(TextsOfWinUI)" Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(RecursiveDir)', '(?i)^(en-us|de-de|ja-jp|zh-cn)'))" />
+        </ItemGroup>
+    </Target>
+
 </Project>
