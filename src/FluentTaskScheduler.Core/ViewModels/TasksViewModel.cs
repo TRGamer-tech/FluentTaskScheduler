@@ -336,10 +336,11 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         {
             try
             {
-                string newPath = await Task.Run(() => _folders.MoveTask(task.Path, folderPath));
-                moves.Add(new TaskMove(task.Path, newPath));
+                TaskMove move = await Task.Run(() => _folders.MoveTask(task.Path, folderPath));
+                moves.Add(move);
+                if (move.LostRights) failures.Add(Loc.Format("Tasks.Error.LostRights", task.Name));
                 // A snooze knows its task only by the path.
-                await _snooze.TaskMovedAsync(task.Path, newPath);
+                await _snooze.TaskMovedAsync(move.From, move.To);
             }
             catch (Exception ex) when (IsTaskFailure(ex))
             {
@@ -354,12 +355,13 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Brings the list up to date after <paramref name="editor"/> saved its task. The completion
     /// actions of other tasks follow a task that got a new name, and the user is told which of
-    /// them could not be changed. Call it once the editor has closed: a window shows one dialog at
-    /// a time, and the editor waits for its save.
+    /// them could not be changed, and if the task lost its access rights with its name. Call it
+    /// once the editor has closed: a window shows one dialog at a time, and the editor waits for its save.
     /// </summary>
     public async Task AfterSaveAsync(TaskEditorViewModel editor)
     {
-        List<string> failures = editor.Renamed is { } rename ? await FollowAsync([rename]) : [];
+        List<string> failures = editor is { LostRights: true, SavedPath: { } path } ? [Loc.Format("Tasks.Error.LostRights", TaskPaths.NameOf(path))] : [];
+        if (editor.Renamed is { } rename) failures.AddRange(await FollowAsync([rename]));
         await ReloadAsync();
         await ReportAsync(failures);
     }

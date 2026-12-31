@@ -47,6 +47,7 @@ public interface ITaskStore
     /// <exception cref="TaskExistsException">A new task, or a task renamed, would take the place of another task.</exception>
     /// <exception cref="TaskAccessDeniedException">Windows refused the change; for a rename this includes removing the task under its old name.</exception>
     /// <exception cref="TaskDuplicatedException">A rename could neither remove the task under its old name nor take back the new copy.</exception>
+    /// <exception cref="TaskLostRightsException">The task is saved under its new name, but Windows did not let it keep its access rights.</exception>
     string Save(TaskDraft draft, string folderPath, string? originalPath = null, string? password = null, TaskDraft? loaded = null);
 
     void SetEnabled(string path, bool enabled);
@@ -124,6 +125,17 @@ public sealed class TaskDuplicatedException : InvalidOperationException
         Path = path;
         CopyPath = copyPath;
     }
+}
+
+/// <summary>
+/// A task has its new name, but not the access rights it had under the old one, because Windows
+/// refused them: other users who could see, change or start it may no longer be able to.
+/// </summary>
+public sealed class TaskLostRightsException : Exception
+{
+    /// <summary>Where the task is now.</summary>
+    public string Path { get; }
+    public TaskLostRightsException(string path) : base($"The task '{path}' could not be given the access rights it had under its old name.") => Path = path;
 }
 
 /// <summary>Windows refused the operation: the task is protected, or the change needs administrator rights.</summary>

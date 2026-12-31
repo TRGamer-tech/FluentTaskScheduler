@@ -66,33 +66,68 @@ internal static class TaskRegistration
 
     /// <summary>
     /// The second half of a rename or a move: Task Scheduler can do neither, so the task has been
-    /// registered again as <paramref name="copyName"/> in <paramref name="copyFolder"/>, and the
-    /// original goes now. If it cannot be removed, the copy is taken back instead, so that the task
-    /// stays where it was rather than running twice. An original that is gone already is fine.
+    /// registered again as <paramref name="copy"/>, and the original goes now. If it cannot be
+    /// removed, the copy is taken back instead, so that the task stays where it was rather than
+    /// running twice. An original that is gone already is fine.
     /// </summary>
+    /// <returns>False if the original had access rights that Windows did not let the copy have. It is complete otherwise.</returns>
     /// <exception cref="TaskAccessDeniedException">Windows refused to remove the original.</exception>
     /// <exception cref="TaskDuplicatedException">Neither the original nor the copy could be removed.</exception>
-    public static void RemoveOriginal(TaskFolder folder, string name, TaskFolder copyFolder, string copyName)
+    public static bool RemoveOriginal(ScheduledTask original, ScheduledTask copy)
     {
+        string path = original.Path, copyPath = copy.Path;
+        string? rights = null;
         try
         {
-            folder.DeleteTask(name, exceptionOnNotExists: false);
+            rights = TaskAccessList.Needed(TaskAccessList.Of(original), TaskAccessList.Of(copy));
         }
         catch (Exception ex)
         {
-            string path = TaskPaths.Combine(folder.Path, name);
+            Serilog.Log.Warning(ex, "The access rights of task {Path} could not be compared with those of its copy {Copy}", path, copyPath);
+        }
+
+        try
+        {
+            Delete(original);
+        }
+        catch (Exception ex)
+        {
             try
             {
-                copyFolder.DeleteTask(copyName, exceptionOnNotExists: false);
+                Delete(copy);
             }
             catch (Exception rollback)
             {
-                string copyPath = TaskPaths.Combine(copyFolder.Path, copyName);
                 Serilog.Log.Error(rollback, "Task {Path} could not be removed, and neither could its copy {Copy}", path, copyPath);
                 throw new TaskDuplicatedException(path, copyPath, ex);
             }
             if (TaskSchedulerErrors.IsAccessDenied(ex)) throw new TaskAccessDeniedException(path, ex);
             throw;
+        }
+
+        // Only now: rights that forbid to delete the task would have kept the copy from being taken back.
+        if (rights is null) return true;
+        try
+        {
+            TaskAccessList.Give(copy, rights);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Task {Path} could not be given the access rights it had as {Original}: {Rights}", copyPath, path, rights);
+            return false;
+        }
+    }
+
+    private static void Delete(ScheduledTask task)
+    {
+        try
+        {
+            task.Folder.DeleteTask(task.Name, exceptionOnNotExists: false);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Its folder is gone, and the task with it.
         }
     }
 }

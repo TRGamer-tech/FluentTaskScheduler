@@ -183,12 +183,12 @@ public sealed class FakeTaskFolders(FakeTaskStore tasks, params string[] folders
         _folders.RemoveAll(folder => TaskPaths.IsWithin(folder, path));
     }
 
-    public string MoveTask(string taskPath, string folderPath)
+    public TaskMove MoveTask(string taskPath, string folderPath)
     {
         Record($"MoveTask {taskPath} -> {folderPath}");
         string newPath = TaskPaths.Combine(folderPath, TaskPaths.NameOf(taskPath));
         tasks.Move(taskPath, newPath);
-        return newPath;
+        return new TaskMove(taskPath, newPath) { LostRights = tasks.RefusesRights };
     }
 
     public IReadOnlyList<TaskMove> MoveFolder(string path, string newPath)
@@ -203,7 +203,7 @@ public sealed class FakeTaskFolders(FakeTaskStore tasks, params string[] folders
             try
             {
                 tasks.Move(task, to);
-                moved.Add(new TaskMove(task, to));
+                moved.Add(new TaskMove(task, to) { LostRights = tasks.RefusesRights });
             }
             catch (Exception ex) when (ex is TaskAccessDeniedException or TaskNeedsPasswordException)
             {

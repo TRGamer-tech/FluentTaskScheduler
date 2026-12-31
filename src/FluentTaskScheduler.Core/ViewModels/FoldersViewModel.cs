@@ -227,6 +227,7 @@ public sealed partial class FoldersViewModel(ITaskFolders folders, TasksViewMode
         // Snoozes and completion actions know tasks only by their paths. A task that stayed behind
         // keeps its snooze, and the tasks that start it need no change.
         foreach (TaskMove move in moved) await snooze.TaskMovedAsync(move.From, move.To);
+        problems.AddRange(moved.Where(move => move.LostRights).Select(move => Loc.Format("Tasks.Error.LostRights", TaskPaths.NameOf(move.To))).Distinct());
         problems.AddRange(await tasks.FollowAsync(moved));
         await AfterChangeAsync(folder.Path, newPath);
         if (problems.Count > 0) await prompts.ShowErrorAsync(string.Join(Environment.NewLine, problems));

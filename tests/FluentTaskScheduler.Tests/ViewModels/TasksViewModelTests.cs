@@ -521,6 +521,25 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal(["Error: Tasks.Error.MoveNeedsPassword"], _prompts.Shown);
     }
 
+    [Fact]
+    public async Task ATaskThatLosesItsAccessRightsWithItsPath_IsMovedAndRenamedAllTheSame_AndTheUserIsTold()
+    {
+        _store.RefusesRights = true;
+        await _tasks.ReloadAsync();
+
+        await _tasks.MoveToFolderAsync(Row(@"\Backup"), @"\Reports");
+        TaskEditorViewModel editor = (await _tasks.EditAsync(Row(@"\Reports\Backup")))!;
+        editor.Name = "Copy";
+        editor.AddActionCommand.Execute(null);
+        editor.SelectedAction!.Path = "copy.exe";
+        Assert.True(await editor.SaveAsync(), editor.Problems);
+        await _tasks.AfterSaveAsync(editor);
+
+        Assert.Contains(@"\Reports\Copy", Shown);
+        Assert.Equal([@"TaskMoved \Backup -> \Reports\Backup", @"TaskMoved \Reports\Backup -> \Reports\Copy"], _snoozeService.Calls);
+        Assert.Equal(["Error: Tasks.Error.LostRights", "Error: Tasks.Error.LostRights"], _prompts.Shown);
+    }
+
     private static TaskDraft Starting(params string[] onSuccess) => new()
     {
         Actions = [new ActionDraft { SourceIndex = 0, Path = "next.exe" }],

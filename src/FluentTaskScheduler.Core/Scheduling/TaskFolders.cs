@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using FluentTaskScheduler.Snoozing;
 using Microsoft.Win32.TaskScheduler;
+using ScheduledTask = Microsoft.Win32.TaskScheduler.Task;
 
 namespace FluentTaskScheduler.Scheduling;
 
@@ -18,12 +19,11 @@ public interface ITaskFolders
     void Delete(string path);
 
     /// <summary>Moves a task into another folder.</summary>
-    /// <returns>The task's new path.</returns>
     /// <exception cref="TaskExistsException">The folder already has a task of that name.</exception>
     /// <exception cref="TaskNeedsPasswordException">The task can only be registered with the password of its account; it is where it was.</exception>
     /// <exception cref="TaskAccessDeniedException">Windows refused a part of the move; the task is where it was.</exception>
     /// <exception cref="TaskDuplicatedException">The task could be removed neither from its folder nor from the new one.</exception>
-    string MoveTask(string taskPath, string folderPath);
+    TaskMove MoveTask(string taskPath, string folderPath);
 
     /// <summary>
     /// Moves a folder with everything in it to <paramref name="newPath"/>; giving it a new name in
@@ -40,7 +40,11 @@ public interface ITaskFolders
 }
 
 /// <summary>A task that was given a new path, by a rename or by a move to another folder.</summary>
-public sealed record TaskMove(string From, string To);
+public sealed record TaskMove(string From, string To)
+{
+    /// <summary>True if Windows did not let the task keep its access rights: other users who could see, change or start it may no longer be able to.</summary>
+    public bool LostRights { get; init; }
+}
 
 /// <summary>The name is taken: there is already a folder where a folder was to be moved or renamed to.</summary>
 public sealed class FolderExistsException : InvalidOperationException
@@ -104,18 +108,15 @@ public sealed class TaskFolders : ITaskFolders
         }
     }
 
-    public string MoveTask(string taskPath, string folderPath)
+    public TaskMove MoveTask(string taskPath, string folderPath)
     {
         using var service = new TaskService();
         var task = TaskLookup.Find(service, taskPath) ?? throw new TaskNotFoundException(taskPath);
-        if (string.Equals(task.Folder.Path, folderPath, StringComparison.OrdinalIgnoreCase)) return task.Path;
+        if (string.Equals(task.Folder.Path, folderPath, StringComparison.OrdinalIgnoreCase)) return new TaskMove(task.Path, task.Path);
 
         try
         {
-            TaskFolder target = TaskPaths.GetOrCreateFolder(service, folderPath);
-            Copy(task, target);
-            TaskRegistration.RemoveOriginal(task.Folder, task.Name, target, task.Name);
-            return TaskPaths.Combine(target.Path, task.Name);
+            return Replace(task, Copy(task, TaskPaths.GetOrCreateFolder(service, folderPath)));
         }
         catch (Exception ex) when (IsRawAccessDenied(ex))
         {
@@ -164,7 +165,7 @@ public sealed class TaskFolders : ITaskFolders
         try
         {
             TaskFolder target = TaskPaths.GetOrCreateFolder(service, newPath);
-            var copied = new List<(TaskFolder Folder, string Name, TaskFolder CopyFolder)>();
+            var copied = new List<(ScheduledTask Original, ScheduledTask Copy)>();
             var staying = new List<TaskNeedsPasswordException>();
             try
             {
@@ -186,16 +187,16 @@ public sealed class TaskFolders : ITaskFolders
             // Every original goes now that its copy is in place. One that cannot be removed keeps
             // its place and loses its copy instead, and the others still move.
             Exception? failure = staying.FirstOrDefault();
-            foreach (var (folder, name, copyFolder) in copied)
+            foreach (var (original, copy) in copied)
             {
+                string from = original.Path;
                 try
                 {
-                    TaskRegistration.RemoveOriginal(folder, name, copyFolder, name);
-                    moved.Add(new TaskMove(TaskPaths.Combine(folder.Path, name), TaskPaths.Combine(copyFolder.Path, name)));
+                    moved.Add(Replace(original, copy));
                 }
                 catch (Exception ex)
                 {
-                    Serilog.Log.Warning(ex, "Task {Name} could not be moved and stays in {Folder}", name, folder.Path);
+                    Serilog.Log.Warning(ex, "Task {Path} could not be moved and stays where it is", from);
                     failure ??= ex;
                 }
             }
@@ -226,16 +227,15 @@ public sealed class TaskFolders : ITaskFolders
 
     /// <summary>
     /// Copies everything in <paramref name="source"/> to <paramref name="target"/> and notes each
-    /// task copied, with the folder its copy is in, and each that cannot be copied without a password.
+    /// task copied, with its copy, and each that cannot be copied without a password.
     /// </summary>
-    private static void CopyContent(TaskFolder source, TaskFolder target, List<(TaskFolder Folder, string Name, TaskFolder CopyFolder)> copied, List<TaskNeedsPasswordException> staying)
+    private static void CopyContent(TaskFolder source, TaskFolder target, List<(ScheduledTask Original, ScheduledTask Copy)> copied, List<TaskNeedsPasswordException> staying)
     {
         foreach (var task in source.Tasks.ToList())
         {
             try
             {
-                Copy(task, target);
-                copied.Add((source, task.Name, target));
+                copied.Add((task, Copy(task, target)));
             }
             catch (TaskNeedsPasswordException ex)
             {
@@ -247,13 +247,20 @@ public sealed class TaskFolders : ITaskFolders
 
     /// <exception cref="TaskExistsException">The target folder already has a task of that name; it is left as it is.</exception>
     /// <exception cref="TaskNeedsPasswordException">The task can only be registered with the password of its account.</exception>
-    private static void Copy(Microsoft.Win32.TaskScheduler.Task task, TaskFolder target)
+    private static ScheduledTask Copy(ScheduledTask task, TaskFolder target)
     {
         TaskDefinition definition = task.Definition;
         TaskAccount account = TaskAccounts.Of(definition);
         var (userId, logonType) = TaskRegistration.Keeping(definition.Principal, account);
         if (TaskRegistration.NeedsPassword(logonType, account)) throw new TaskNeedsPasswordException(task.Path);
-        TaskRegistration.Register(target, task.Name, definition, userId, password: null, logonType, TaskCreation.Create);
+        return TaskRegistration.Register(target, task.Name, definition, userId, password: null, logonType, TaskCreation.Create);
+    }
+
+    /// <summary>Removes a task in favour of its copy (<see cref="TaskRegistration.RemoveOriginal"/>).</summary>
+    private static TaskMove Replace(ScheduledTask original, ScheduledTask copy)
+    {
+        var move = new TaskMove(original.Path, copy.Path);
+        return move with { LostRights = !TaskRegistration.RemoveOriginal(original, copy) };
     }
 
     private static void DeleteWithContent(TaskFolder folder)

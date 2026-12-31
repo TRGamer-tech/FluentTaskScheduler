@@ -22,6 +22,9 @@ public sealed class FakeTaskStore : ITaskStore
     /// <summary>Tasks Windows lists, but would not let this user read or change, as those of other users without administrator rights.</summary>
     public HashSet<string> Unreadable { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>When set, Windows does not let a task keep its access rights when it gets a new path.</summary>
+    public bool RefusesRights { get; set; }
+
     /// <summary>Every call that changed or started something, in order, e.g. "Run \Backup", "Run \Backup unforced" or "SetEnabled \Backup False".</summary>
     public List<string> Calls { get; } = [];
 
@@ -143,7 +146,7 @@ public sealed class FakeTaskStore : ITaskStore
             _running.Remove(originalPath);
         }
         _tasks[path] = draft;
-        return path;
+        return originalPath is not null && originalPath != path && RefusesRights ? throw new TaskLostRightsException(path) : path;
     }
 
     public void SetEnabled(string path, bool enabled)

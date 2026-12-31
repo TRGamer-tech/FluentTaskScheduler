@@ -159,18 +159,17 @@ public sealed class TaskStore : ITaskStore
 
         // Task Scheduler takes a name that differs only in case for the task that has it, so such
         // a rename goes by way of a name of its own.
-        string oldName = original.Name;
-        if (string.Equals(oldName, draft.Name, StringComparison.OrdinalIgnoreCase))
+        bool hasItsRights = true;
+        if (string.Equals(original.Name, draft.Name, StringComparison.OrdinalIgnoreCase))
         {
-            string interim = $"{draft.Name} ({Guid.NewGuid().ToString("N")[..8]})";
-            Register(interim, TaskCreation.Create);
-            TaskRegistration.RemoveOriginal(folder, oldName, folder, interim);
-            oldName = interim;
+            ScheduledTask interim = Register($"{draft.Name} ({Guid.NewGuid().ToString("N")[..8]})", TaskCreation.Create);
+            hasItsRights = TaskRegistration.RemoveOriginal(original, interim);
+            original = interim;
         }
 
         ScheduledTask renamed = Register(draft.Name, TaskCreation.Create);
-        TaskRegistration.RemoveOriginal(folder, oldName, folder, draft.Name);
-        return renamed.Path;
+        hasItsRights &= TaskRegistration.RemoveOriginal(original, renamed);
+        return hasItsRights ? renamed.Path : throw new TaskLostRightsException(renamed.Path);
     }
 
     public void SetEnabled(string path, bool enabled)

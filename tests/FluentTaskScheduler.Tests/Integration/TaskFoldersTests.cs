@@ -33,12 +33,37 @@ public class TaskFoldersTests
         var task = sandbox.Folder.RegisterTaskDefinition("Mover", SampleTasks.Rich(sandbox.Service), TaskCreation.CreateOrUpdate, "SYSTEM", null, TaskLogonType.ServiceAccount);
         TaskDraft before = _store.Load(task.Path);
 
-        string moved = _folders.MoveTask(task.Path, sandbox.FolderPath + @"\Target");
+        string moved = _folders.MoveTask(task.Path, sandbox.FolderPath + @"\Target").To;
 
         Assert.Equal(sandbox.FolderPath + @"\Target\Mover", moved);
         Assert.False(_store.Exists(task.Path));
         Assert.Equal(before, _store.Load(moved));
         Assert.Equal(TaskAccount.System, _store.Load(moved).Account);
+    }
+
+    [SkippableFact]
+    public void RenamingAndMoving_KeepWhoMayUseATask()
+    {
+        Skip.IfNot(SchedulerSandbox.IsElevated, NeedsElevation);
+        using var sandbox = new SchedulerSandbox();
+        var task = sandbox.Folder.RegisterTaskDefinition("Shared", SampleTasks.Simple(sandbox.Service));
+        string list = TaskAccessList.Of(task);
+        TaskAccessList.Give(task, list.Insert(list.IndexOf('('), "(A;;FRFX;;;BU)")); // all users may see and start it
+        List<string> rights = TaskAccessList.Entries(TaskAccessList.Of(task));
+        Assert.Contains(rights, entry => entry.EndsWith(";;;BU)", StringComparison.Ordinal));
+
+        string path = _store.Save(_store.Load(task.Path) with { Name = "Renamed" }, sandbox.FolderPath, task.Path);
+        Assert.Empty(MissingFrom(path));
+        path = _store.Save(_store.Load(path) with { Name = "RENAMED" }, sandbox.FolderPath, path); // by way of another name
+        Assert.Empty(MissingFrom(path));
+        TaskMove move = _folders.MoveTask(path, sandbox.FolderPath + @"\Target");
+        Assert.False(move.LostRights);
+        Assert.Empty(MissingFrom(move.To));
+        move = Assert.Single(_folders.MoveFolder(sandbox.FolderPath + @"\Target", sandbox.FolderPath + @"\Elsewhere"));
+        Assert.False(move.LostRights);
+        Assert.Empty(MissingFrom(move.To));
+
+        IEnumerable<string> MissingFrom(string taskPath) => rights.Except(TaskAccessList.Entries(TaskAccessList.Of(sandbox.Service.GetTask(taskPath))));
     }
 
     [SkippableFact]

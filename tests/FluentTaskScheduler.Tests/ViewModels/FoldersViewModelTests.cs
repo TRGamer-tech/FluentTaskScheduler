@@ -258,6 +258,20 @@ public sealed class FoldersViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task TasksThatLoseTheirAccessRightsWithTheirFoldersName_AreNamed()
+    {
+        _store.Add(@"\Jobs\Backup").Add(@"\Jobs\Cleanup").RefusesRights = true;
+        await _folders.ReloadAsync();
+        await _tasks.ReloadAsync();
+        _prompts.Text = "Archive";
+
+        await _folders.RenameAsync(Node(@"\Jobs"));
+
+        Assert.NotNull(_tasks.Find(@"\Archive\Cleanup"));
+        Assert.StartsWith("Error: Tasks.Error.LostRights", _prompts.Shown.Last());
+    }
+
+    [Fact]
     public async Task AFolderWindowsDeletesOnlyInPart_LeavesTheTreeAndTheListShowingWhatIsLeft()
     {
         _store.Add(@"\Jobs\Backup").Add(@"\Jobs\Kept").Protected.Add(@"\Jobs\Kept");

@@ -834,6 +834,7 @@
   <data name="Tasks.Error.CompletionActionsKept" xml:space="preserve"><value>以下任务无法更改，因此它们的完成后操作仍按原来的路径启动任务：</value></data>
   <data name="Tasks.Error.OnlyWithPassword" xml:space="preserve"><value>“{0}”：只有在编辑器中输入其帐户的密码后才能更改此任务。</value></data>
   <data name="Tasks.Error.MoveNeedsPassword" xml:space="preserve"><value>“{0}”未移动：移动它需要其帐户的密码。请改为导出该任务，将其导入目标文件夹，然后删除原来的任务。</value></data>
+  <data name="Tasks.Error.LostRights" xml:space="preserve"><value>“{0}”的路径已更改，但 Windows 拒绝保留其访问权限：以前能查看或启动它的其他用户可能无法再这样做。</value></data>
   <data name="Tasks.SelectFormat" xml:space="preserve"><value>选择“{0}”</value></data>
   <data name="Tasks.EnableFormat" xml:space="preserve"><value>启用“{0}”</value></data>
   <data name="Snooze.Error.RecordUnreadable" xml:space="preserve"><value>无法读取之前的暂停记录“{0}”，因此未对其做任何改动。在重启应用之前，无法记录任何新内容。如有必要，请先将该文件移到别处，再重启应用。</value></data>

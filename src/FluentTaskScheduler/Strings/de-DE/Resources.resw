@@ -833,6 +833,7 @@ Jetzt neu starten, um das Update zu installieren?</value></data>
   <data name="Tasks.Error.CompletionActionsKept" xml:space="preserve"><value>Die Abschlussaktionen dieser Aufgaben starten Aufgaben noch unter ihrem früheren Pfad, weil diese Aufgaben nicht geändert werden konnten:</value></data>
   <data name="Tasks.Error.OnlyWithPassword" xml:space="preserve"><value>„{0}“: Diese Aufgabe lässt sich nur im Editor mit dem Kennwort ihres Kontos ändern.</value></data>
   <data name="Tasks.Error.MoveNeedsPassword" xml:space="preserve"><value>„{0}“ bleibt, wo sie ist: Zum Verschieben wäre das Kennwort ihres Kontos nötig. Exportiere die Aufgabe stattdessen, importiere sie in den anderen Ordner und lösche sie hier.</value></data>
+  <data name="Tasks.Error.LostRights" xml:space="preserve"><value>„{0}“ hat einen neuen Pfad, aber Windows hat ihr die bisherigen Zugriffsrechte verweigert: Andere Benutzer, die sie sehen oder starten konnten, können das womöglich nicht mehr.</value></data>
   <data name="Tasks.SelectFormat" xml:space="preserve"><value>{0} auswählen</value></data>
   <data name="Tasks.EnableFormat" xml:space="preserve"><value>{0} aktivieren</value></data>
   <data name="Snooze.Error.RecordUnreadable" xml:space="preserve"><value>Die Aufzeichnung früherer Pausen in „{0}“ konnte nicht gelesen werden und wurde unverändert gelassen. Bis zum Neustart der App kann nichts Neues aufgezeichnet werden. Verschiebe diese Datei nötigenfalls vorher an einen anderen Ort.</value></data>

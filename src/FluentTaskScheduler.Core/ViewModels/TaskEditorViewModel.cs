@@ -135,6 +135,9 @@ public sealed partial class TaskEditorViewModel : ObservableObject
     /// </summary>
     public TaskMove? Renamed { get; private set; }
 
+    /// <summary>True when the task was saved under a new name, but Windows did not let it keep its access rights.</summary>
+    public bool LostRights { get; private set; }
+
     [ObservableProperty] private string _name;
     [ObservableProperty] private string _description;
     [ObservableProperty] private string _author;
@@ -375,6 +378,12 @@ public sealed partial class TaskEditorViewModel : ObservableObject
         {
             Problems = Loc.Format("Tasks.Error.Duplicated", ex.Path, ex.CopyPath);
             return false;
+        }
+        catch (TaskLostRightsException ex)
+        {
+            // It is saved all the same; the user is told once the editor has closed.
+            savedPath = ex.Path;
+            LostRights = true;
         }
         catch (Exception ex)
         {
