@@ -91,6 +91,12 @@ public sealed partial class ShellPage : Page, IShellNavigator
     public event EventHandler? IsOnScreenChanged;
 
     /// <summary>
+    /// To be called once the page has left its window for good. As long as the folder tree has its
+    /// view model, WinUI does not free the tree, and with it everything the page has shown stays in memory.
+    /// </summary>
+    public void Release() => Folders.ViewModel = null;
+
+    /// <summary>
     /// Shows the page with the given tag in a window that has just been built. The task list shows
     /// what the user chose last, in this window or another: the tasks of one folder, or of all.
     /// </summary>

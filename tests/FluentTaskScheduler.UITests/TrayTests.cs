@@ -104,8 +104,7 @@ public class TrayTests
 
     /// <summary>
     /// The app is asked to end as its uninstaller does it. An update and a restart as administrator
-    /// end it the same way. Each window is hidden before the icon's menu opens the next one: while a
-    /// window shows, its button in the taskbar has the name that the icon is looked for by.
+    /// end it the same way.
     /// </summary>
     [Fact]
     public void AskedToEnd_TheAppEnds_HoweverManyWindowsItHas()
@@ -115,11 +114,7 @@ public class TrayTests
         Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
         for (int windows = 2; windows <= 3; windows++)
         {
-            Thread.Sleep(1000); // the button of the window that was just hidden leaves the taskbar with an animation
-            ChooseFromIconsMenu(app, "New Window");
-            Assert.True(AppSession.Eventually(() => app.OpenWindows.Exists(TopLevelWindows.IsVisible)), "New Window in the icon's menu opened no window.");
-            app.OpenWindows.FindAll(TopLevelWindows.IsVisible).ForEach(TopLevelWindows.Close);
-            Assert.True(AppSession.Eventually(() => !app.OpenWindows.Exists(TopLevelWindows.IsVisible)), "Closing the new window did not hide it.");
+            OpenAnotherWindowAndHideIt(app);
             Assert.Equal(windows, app.OpenWindows.Count);
         }
 
@@ -129,6 +124,24 @@ public class TrayTests
         // The app takes such a request only once. Ended from outside, it would leave its icon behind, in the way of the next test.
         if (!ended) ChooseFromIconsMenu(app, "Exit");
         Assert.True(ended, "The app kept running, with a window left over.");
+    }
+
+    /// <summary>The app takes a window apart that is closed for good, and must leave the others as they are.</summary>
+    [Fact]
+    public void AWindowClosedFromTheIconsMenu_IsGone_AndTheOtherOneGoesOn()
+    {
+        using var app = AppSession.Launch("tray-close-window", AppSession.FirstRunDone(("ShowNotifications", false), ("HasSeenTrayHint", true)));
+        app.Window.Close();
+        Assert.True(AppSession.Eventually(() => !app.IsWindowVisible), "Closing did not hide the window.");
+        OpenAnotherWindowAndHideIt(app);
+        Thread.Sleep(1000); // see there
+
+        ChooseFromIconsMenu(app, "Close FluentTaskScheduler - Window 2");
+
+        Assert.True(AppSession.Eventually(() => app.OpenWindows.Count == 1), "The window is still there.");
+        app.StartAgain();
+        Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "The window that was not closed did not come back.");
+        app.Require("TaskList");
     }
 
     [Fact]
@@ -194,6 +207,19 @@ public class TrayTests
         Assert.True(AppSession.Eventually(() => app.IsWindowVisible), "Starting the app again did not bring the window back.");
         app.Require("SearchBox", 20000);
         Assert.True(app.Find("SnoozeBannerResume", 2000) is null, "The window still says that all tasks are snoozed.");
+    }
+
+    /// <summary>
+    /// Opens one more window from the icon's menu, while none is showing, and hides it: while a window
+    /// shows, its button in the taskbar has the name that the icon is looked for by.
+    /// </summary>
+    private static void OpenAnotherWindowAndHideIt(AppSession app)
+    {
+        Thread.Sleep(1000); // the button of the window that was just hidden leaves the taskbar with an animation
+        ChooseFromIconsMenu(app, "New Window");
+        Assert.True(AppSession.Eventually(() => app.OpenWindows.Exists(TopLevelWindows.IsVisible)), "New Window in the icon's menu opened no window.");
+        app.OpenWindows.FindAll(TopLevelWindows.IsVisible).ForEach(TopLevelWindows.Close);
+        Assert.True(AppSession.Eventually(() => !app.OpenWindows.Exists(TopLevelWindows.IsVisible)), "Closing the new window did not hide it.");
     }
 
     /// <summary>Opens the icon's menu and chooses the entry at the end of <paramref name="path"/>, opening the submenus named before it.</summary>
