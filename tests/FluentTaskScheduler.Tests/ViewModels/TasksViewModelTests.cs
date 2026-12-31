@@ -89,6 +89,33 @@ public sealed class TasksViewModelTests : IDisposable
         Assert.Equal([@"\Backup", @"\Reports\Monthly", @"\Reports\Weekly", @"\New"], Shown);
     }
 
+    /// <summary>Task Scheduler takes two names that differ in case only for the same one, and so does the list. To the user they are two.</summary>
+    [Fact]
+    public async Task ATaskOrAFolderRenamedInCaseOnly_ShowsItsNewName()
+    {
+        await _tasks.ReloadAsync();
+        _store.Move(@"\cleanup", @"\Cleanup");
+        _store.Move(@"\Reports\Monthly", @"\REPORTS\Monthly");
+
+        await _tasks.ReloadAsync();
+
+        Assert.Equal([@"\Backup", @"\Cleanup", @"\REPORTS\Monthly", @"\Reports\Weekly"], Shown.Order(StringComparer.Ordinal));
+        Assert.Equal("Cleanup", Row(@"\cleanup").Name);
+    }
+
+    [Fact]
+    public async Task ATaskRenamedInCaseOnly_CanBeDeleted_AndTheListSearchedAfterwards()
+    {
+        await _tasks.ReloadAsync();
+        _store.Move(@"\cleanup", @"\Cleanup");
+        await _tasks.ReloadAsync();
+
+        await _tasks.DeleteCommand.ExecuteAsync(Row(@"\Cleanup"));
+        _tasks.SearchText = "back";
+
+        Assert.Equal([@"\Backup"], Shown);
+    }
+
     [Fact]
     public async Task WhenTheTasksCannotBeRead_TheListKeepsWhatItHad_AndSaysWhy()
     {

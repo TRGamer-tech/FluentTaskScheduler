@@ -617,12 +617,15 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         foreach (TaskRow row in fresh)
         {
             seen.Add(row.Path);
-            if (_all.TryGetValue(row.Path, out TaskRow? existing))
+            if (_all.TryGetValue(row.Path, out TaskRow? existing) && existing.Path == row.Path)
             {
                 existing.UpdateFrom(row);
             }
             else
             {
+                // A task renamed in case only is found under its old path. Its row keeps that for good,
+                // and so does the key in the dictionary unless it is taken out first.
+                if (existing is not null) _all.Remove(existing.Path);
                 _all[row.Path] = row;
                 row.EnabledChangeRequested += OnEnabledChangeRequested;
             }
