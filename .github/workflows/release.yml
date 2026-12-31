@@ -486,9 +486,12 @@ jobs:
   # when it is installed for one user. The new version moves them out of there at its first
   # start, copies the saved scripts, and must take nothing with it that belongs to the installer.
   #
-  # Installed for all users the app is in a folder that only an administrator can change. Here
-  # the updater runs as one from the start. That it asks Windows for the rights when the app
-  # runs without them is Velopack's part, and not gone through.
+  # Installed for all users the app is in a folder that only an administrator can change. 1.9.0
+  # had to run as one to update itself. From 2.0 on the app downloads the update to the user's
+  # profile instead, and the updater moves the new version over from there, so the update is
+  # applied a second time from there. The updater runs as an administrator from the start: that it
+  # asks Windows for the rights when the app runs without them is Velopack's part, and not gone
+  # through.
   verify-update:
     needs: package
     strategy:
@@ -570,6 +573,13 @@ jobs:
           }
           "Installed: $exe, version $((Get-Item $exe).VersionInfo.FileVersion)"
 
+          # Who may do what with a folder and with a file, the way the installer leaves them. What
+          # the update leaves is compared with it.
+          foreach ($path in "$folder\current", $exe) {
+            ([regex]::Matches((Get-Acl $path).Sddl, '\(.*?\)').Value | Sort-Object -Unique) -join '' >> rights.txt
+          }
+          Get-Content rights.txt
+
           "FTS_OLD_MSI=$msi" >> $env:GITHUB_ENV
           "FTS_ROOT=$folder" >> $env:GITHUB_ENV
           "FTS_OLD_DATA=$files" >> $env:GITHUB_ENV
@@ -625,6 +635,26 @@ jobs:
             ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 100 }
           if ($apply.ExitCode -ne 0) { throw "Update.exe ended with exit code $($apply.ExitCode)." }
 
+      # As above, but from the folder that the updater of this version takes when the app may not
+      # write to its own (WindowsVelopackLocator in Velopack). Update.exe does not mind that the
+      # version stays the same.
+      - name: Update once more, from the user's profile
+        if: matrix.installed == 'for all users'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $downloads = Join-Path $env:LOCALAPPDATA 'FluentTaskScheduler'
+          $packages = Join-Path $downloads 'packages'
+          New-Item -ItemType Directory -Force $packages | Out-Null
+          $downloaded = Copy-Item "Dist/FluentTaskScheduler-$env:VERSION-win-x64-full.nupkg" $packages -PassThru
+          $updater = Copy-Item (Join-Path $env:FTS_ROOT 'Update.exe') $downloads -PassThru
+
+          $apply = Start-Process $updater.FullName -ArgumentList "--silent apply --package `"$($downloaded.FullName)`" --norestart --rootDir `"$env:FTS_ROOT`" --packageDir `"$packages`"" -Wait -PassThru
+          Get-Item (Join-Path $env:LOCALAPPDATA 'velopack\*.log') -ErrorAction SilentlyContinue |
+            ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 50 }
+          if ($apply.ExitCode -ne 0) { throw "Update.exe ended with exit code $($apply.ExitCode)." }
+
       - name: Check the updated app and the user's files
         shell: pwsh
         run: |
@@ -672,6 +702,26 @@ jobs:
             $wrong
             throw "The user's files did not move the way they should have."
           }
+
+      # What is moved keeps its access rights, and the new version came out of the user's profile.
+      - name: Check that only administrators can change the app
+        if: matrix.installed == 'for all users'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ofFolder, $ofFile = Get-Content rights.txt
+          $current = Join-Path $env:FTS_ROOT 'current'
+          $all = @(Get-Item $current; Get-ChildItem $current -Recurse -Force)
+          $others = @($all | Where-Object {
+            $access = Get-Acl -LiteralPath $_.FullName
+            $rights = ([regex]::Matches($access.Sddl, '\(.*?\)').Value | Sort-Object -Unique) -join ''
+            $rights -ne ($_.PSIsContainer ? $ofFolder : $ofFile) -or $access.Owner -notin 'BUILTIN\Administrators', 'NT AUTHORITY\SYSTEM'
+          })
+          if ($others) {
+            $others | Select-Object -First 3 | ForEach-Object { icacls $_.FullName; "Owner: $((Get-Acl -LiteralPath $_.FullName).Owner)" }
+            throw "$($others.Count) of the app's $($all.Count) files and folders do not have the access rights the installer gives them."
+          }
+          "All $($all.Count) files and folders of the app have the access rights the installer gives them."
 
       - name: Uninstall, which leaves the user's files alone
         shell: pwsh

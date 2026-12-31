@@ -12,6 +12,8 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
 using Velopack;
+using Velopack.Locators;
+using Velopack.Logging;
 
 namespace FluentTaskScheduler;
 
@@ -117,10 +119,21 @@ public static class Program
 
     // The app is in the folder "current" of the folder it was installed to. An installation for all
     // users was updated with administrator rights, and this start has them as well.
-    private static void OnUpdated() => InstalledAppEntry.SetVersion(
-        Registry.LocalMachine,
-        installFolder: Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))!,
-        new AppInfo(typeof(Program).Assembly.GetName().Version!).VersionText);
+    private static void OnUpdated()
+    {
+        string appFolder = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        InstalledAppEntry.SetVersion(
+            Registry.LocalMachine,
+            installFolder: Path.GetDirectoryName(appFolder)!,
+            new AppInfo(typeof(Program).Assembly.GetName().Version!).VersionText);
+        InstalledFiles.InheritAccess(appFolder, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), LogForTheUpdater);
+    }
+
+    // The app's own log is only there once the app runs. Velopack keeps one of every update.
+    private static void LogForTheUpdater(Exception exception, string message)
+    {
+        if (VelopackLocator.IsCurrentSet) VelopackLocator.Current.Log.LogError(exception, message);
+    }
 
     // The app's files in the data folder stay: they are the user's, and this is also what runs
     // when a newer Setup MSI replaces this version.
