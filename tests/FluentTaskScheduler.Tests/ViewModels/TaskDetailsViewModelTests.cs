@@ -300,6 +300,21 @@ public sealed class TaskDetailsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_ThatFailed_IsNoLongerReported_OnceAnotherOneWorked()
+    {
+        await _details.LoadHistoryAsync();
+        _files.Choice = _folder.Path; // a folder, which no file can be written to
+        await _details.ExportCsvCommand.ExecuteAsync(null);
+        Assert.Equal("Details.History.ExportFailed", _details.Problem);
+
+        _files.Choice = _folder.File("history.csv");
+        await _details.ExportCsvCommand.ExecuteAsync(null);
+
+        Assert.True(File.Exists(_files.Choice));
+        Assert.Null(_details.Problem);
+    }
+
+    [Fact]
     public async Task Export_Cancelled_WritesNothing()
     {
         await _details.LoadHistoryAsync();
@@ -347,6 +362,22 @@ public sealed class TaskDetailsViewModelTests : IDisposable
 
         Assert.Null(_clipboard.Text);
         Assert.Equal("Clipboard.Busy", _details.Problem);
+    }
+
+    [Fact]
+    public async Task Copy_ThatFailed_IsNoLongerReported_OnceAnotherOneWorked()
+    {
+        _history.Events.AddRange(Succeeded);
+        _details.PeriodIndex = (int)HistoryPeriod.Everything;
+        await _details.LoadHistoryAsync();
+        _clipboard.IsBusy = true;
+        _details.CopyCommand.Execute(null);
+
+        _clipboard.IsBusy = false;
+        _details.CopyCommand.Execute(null);
+
+        Assert.NotNull(_clipboard.Text);
+        Assert.Null(_details.Problem);
     }
 
     [Fact]

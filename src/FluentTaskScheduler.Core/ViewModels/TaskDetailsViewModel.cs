@@ -354,6 +354,7 @@ public sealed partial class TaskDetailsViewModel : ObservableObject, IDisposable
         {
             byte[] csv = HistoryCsv.Write(Entries.Select(entry => entry.Event), _time.LocalTimeZone);
             await File.WriteAllBytesAsync(file, csv);
+            Problem = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -368,6 +369,8 @@ public sealed partial class TaskDetailsViewModel : ObservableObject, IDisposable
         if (Entries.Count == 0) return;
         if (!_clipboard.SetText(string.Join(Environment.NewLine, Entries.Select(entry => $"{entry.Time}\t{entry.Label}\t{entry.Details}"))))
             Problem = Loc.Get("Clipboard.Busy");
+        else
+            Problem = null;
     }
 
     [RelayCommand]
